@@ -11,6 +11,7 @@ import { choosePlay, explainPlay, warmUp } from './play.js';
 import { Table as Board, fan } from './table.js';
 import { Table } from './server.js';
 import { hostRoom, joinRoom, newCode, cleanCode, isFullCode, playerId } from './net.js';
+import { Mesh } from './mesh.js';
 
 const $ = (id) => document.getElementById(id);
 const { STRAINS, SEATS, side, partner, callLabel } = Bridge;
@@ -131,6 +132,10 @@ let solo = false;
 let code = '';
 let myId = 'host';
 let S = null;            // the latest state from the table, for my seat
+let mesh = null;         // camera and microphone calls to everyone else (not solo)
+const sharing = new Set(); // host only: who is sharing a camera or microphone
+let lastRoster = '';
+let rosterQueued = false;
 
 const PROBLEMS = {
   noroom: 'No table found with that code. Check it and try again.',
@@ -143,13 +148,50 @@ const PROBLEMS = {
 };
 
 function send(message) {
-  if (table) table.handle(myId, message);
+  if (table && message.t === 'media') noteMedia(myId, message.on);
+  else if (table) table.handle(myId, message);
   else link?.send(message);
 }
 
 function deliver(id, message) {
+  if (message.t === 'state') scheduleRoster();
   if (id === myId) onMessage(message);
   else room?.send(id, message);
+}
+
+// Host only: tell everyone who is at the table and how to call them, so each
+// browser can send its camera and microphone straight to the others (mesh.js).
+function noteMedia(id, on) {
+  if (on) sharing.add(id);
+  else sharing.delete(id);
+  scheduleRoster();
+}
+
+function scheduleRoster() {
+  if (rosterQueued || !table || solo) return;
+  rosterQueued = true;
+  queueMicrotask(() => {
+    rosterQueued = false;
+    if (!table || !room) return;
+    const list = [];
+    for (const [id, p] of table.people) {
+      if (!p.here || p.seat === null || table.seats[p.seat].id !== id) continue;
+      const peer = id === myId ? (room.peer?.open ? room.peer.id : null) : room.peerOf(id);
+      if (peer) list.push({ peer, seat: p.seat, name: p.name, media: sharing.has(id) });
+    }
+    const json = JSON.stringify(list);
+    if (json === lastRoster) return;
+    lastRoster = json;
+    room.broadcast({ t: 'peers', list });
+    mesh?.setRoster(list);
+  });
+}
+
+function newMesh(peer) {
+  mesh?.close();
+  mesh = new Mesh({ peer, change: showRemote });
+  if (localStream) mesh.setStream(localStream);
+  return mesh;
 }
 
 function startTable(alone) {
@@ -169,16 +211,23 @@ function startTable(alone) {
 }
 
 function openRoom() {
+  lastRoster = '';
   const mine = hostRoom({
     code,
     on: {
-      ready: () => { if (room === mine) render(); },
+      ready: () => { if (room === mine) { render(); scheduleRoster(); } },
       join(id, hello) {
         if (room !== mine) return;
+        sharing.delete(id);
         if (!table.join(id, hello?.name)) mine.kick(id, { t: 'full' });
       },
-      message(id, msg) { if (room === mine) table.handle(id, msg); },
-      leave(id) { if (room === mine) table.leave(id); },
+      message(id, msg) {
+        if (room !== mine) return;
+        if (msg.t === 'media') noteMedia(id, Boolean(msg.on));
+        else table.handle(id, msg);
+      },
+      leave(id) { if (room === mine) { sharing.delete(id); table.leave(id); } },
+      call(media) { if (room === mine) mine.mesh.incoming(media); else media.close(); },
       ended(reason) {
         if (room !== mine) return;
         room = null;
@@ -193,6 +242,7 @@ function openRoom() {
     },
   });
   room = mine;
+  mine.mesh = newMesh(() => mine.peer);
 }
 
 function joinTable(text) {
@@ -213,7 +263,9 @@ function connectGuest() {
     code,
     hello: { name: myName() },
     on: {
+      open() { if (link === mine && localStream) mine.send({ t: 'media', on: true }); },
       message(msg) { if (link === mine) onMessage(msg); },
+      call(media) { if (link === mine) mine.mesh.incoming(media); else media.close(); },
       ended(reason) {
         if (link !== mine) return;
         link = null;
@@ -225,6 +277,7 @@ function connectGuest() {
     },
   });
   link = mine;
+  mine.mesh = newMesh(() => mine.peer);
   warmUp();
 }
 
@@ -232,6 +285,10 @@ function toLobby(error = '') {
   if (table) { room?.close({ t: 'bye' }); table.close(); }
   link?.close();
   table = room = link = null;
+  mesh?.close();
+  mesh = null;
+  sharing.clear();
+  stopMedia();
   S = null;
   coach = null;
   advice = null;
@@ -288,6 +345,7 @@ function onMessage(msg) {
   switch (msg?.t) {
     case 'state': return onState(msg);
     case 'chat': return addChat(msg);
+    case 'peers': if (!host) mesh?.setRoster(msg.list); return;
     case 'full': return toLobby(PROBLEMS.full);
     case 'bye': if (!host) { toast(PROBLEMS.left); toLobby(); } return;
   }
@@ -799,6 +857,91 @@ $('chat-form').addEventListener('submit', (event) => {
   send({ t: 'chat', text });
   input.value = '';
 });
+
+// ── Camera and microphone ────────────────────────────────────────────────────
+const want = { cam: false, mic: false };
+let localStream = null;
+let mediaJob = Promise.resolve();
+
+async function syncMedia() {
+  const had = Boolean(localStream);
+  localStream?.getTracks().forEach((track) => track.stop());
+  localStream = null;
+  if (want.cam || want.mic) {
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({
+        video: want.cam ? { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' } : false,
+        audio: want.mic,
+      });
+    } catch {
+      want.cam = want.mic = false;
+      toast('Couldn’t use your camera or microphone. Check this site’s permissions.');
+    }
+  }
+  if (!mesh && localStream) {           // left the table while the browser was asking
+    localStream.getTracks().forEach((track) => track.stop());
+    localStream = null;
+    want.cam = want.mic = false;
+  }
+  $('video-me').srcObject = want.cam ? localStream : null;
+  $('btn-cam').setAttribute('aria-pressed', String(want.cam));
+  $('btn-mic').setAttribute('aria-pressed', String(want.mic));
+  mesh?.setStream(localStream);
+  if (mesh && (had || localStream)) send({ t: 'media', on: Boolean(localStream) });
+  layoutVideos();
+}
+
+function stopMedia() {
+  want.cam = want.mic = false;
+  mediaJob = mediaJob.then(syncMedia);
+}
+
+for (const kind of ['cam', 'mic']) {
+  $(`btn-${kind}`).addEventListener('click', () => {
+    want[kind] = !want[kind];
+    mediaJob = mediaJob.then(syncMedia);   // one change at a time, in order
+  });
+}
+
+// One tile for each person sharing with us, in seat order.
+const tiles = new Map();                 // their peer id → tile
+let remoteCount = 0;
+function showRemote(list) {
+  const box = $('tiles');
+  const keep = new Set(list.map((r) => r.id));
+  for (const [id, tile] of tiles) {
+    if (keep.has(id)) continue;
+    tile.querySelector('video').srcObject = null;
+    tile.remove();
+    tiles.delete(id);
+  }
+  list.forEach((r, k) => {
+    let tile = tiles.get(r.id);
+    if (!tile) {
+      tile = document.createElement('div');
+      tile.className = 'tile';
+      tile.innerHTML = '<video autoplay playsinline></video><span class="tile-note">Audio only</span><span class="tile-name"></span>';
+      tile.querySelector('video').addEventListener('click', (event) => event.target.play().catch(() => {}));
+      tiles.set(r.id, tile);
+    }
+    if (box.children[k] !== tile) box.insertBefore(tile, box.children[k] ?? null);
+    tile.dataset.kind = r.stream.getVideoTracks().length ? 'cam' : 'mic';
+    tile.querySelector('.tile-name').textContent = `${r.name || 'Player'} · ${SEATS[r.seat] ?? ''}`;
+    const video = tile.querySelector('video');
+    if (video.srcObject !== r.stream) {
+      video.srcObject = r.stream;
+      video.play().catch(() => toast('Tap a video to hear the others.'));
+    }
+  });
+  remoteCount = list.length;
+  layoutVideos();
+}
+
+function layoutVideos() {
+  const count = remoteCount + (want.cam && localStream ? 1 : 0);
+  $('videos').dataset.count = String(count);
+  $('videos').dataset.me = want.cam && localStream ? 'cam' : 'off';
+}
 
 // ── Dialogs ──────────────────────────────────────────────────────────────────
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

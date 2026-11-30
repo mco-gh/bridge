@@ -475,19 +475,20 @@ a { color: var(--violet); }
 /* ── Side panel: video and chat ── */
 .side { display: grid; gap: .8rem; padding: .9rem; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
 .side > *, .chat > * { min-inline-size: 0; }
-.videos { position: relative; display: grid; gap: .5rem; }
-.videos[data-them="off"][data-me="off"], .videos[data-them="off"][data-me="mic"] { display: none; }
-.tile { position: relative; border-radius: 18px; overflow: hidden; background: #0d0a1c; aspect-ratio: 4 / 3; }
+.videos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.videos[data-count="0"] { display: none; }
+.videos[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+.tiles { display: contents; }
+.tile { position: relative; border-radius: 14px; overflow: hidden; background: #0d0a1c; aspect-ratio: 4 / 3; }
 .tile video { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
 .tile.me video { transform: scaleX(-1); }
-.tile-note { position: absolute; inset: 0; display: none; place-items: center; color: #fff; font-weight: 700; }
-.videos[data-them="mic"] .tile-note { display: grid; }
-.videos[data-them="off"] .tile.them { display: none; }
 .videos:not([data-me="cam"]) .tile.me { display: none; }
-/* Both on: yours tucks into the corner of theirs. */
-.videos:not([data-them="off"])[data-me="cam"] .tile.me {
-  position: absolute; inset-block-end: .5rem; inset-inline-end: .5rem; inline-size: 34%;
-  border: 2px solid #fff; border-radius: 12px;
+.tile-note { position: absolute; inset: 0; display: none; place-items: center; color: #fff; font-weight: 700; font-size: .85rem; }
+.tile[data-kind="mic"] .tile-note { display: grid; }
+.tile-name {
+  position: absolute; inset-inline-start: .35rem; inset-block-end: .35rem; max-inline-size: calc(100% - .7rem);
+  padding: .1rem .45rem; border-radius: 999px; background: rgb(0 0 0 / .55); color: #fff;
+  font-size: .72rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .media-row { display: flex; gap: .5rem; }
 .media-row .btn { flex: 1; }
@@ -814,7 +815,7 @@ body:has(#lobby[hidden]) .copyright { display: none; }
 .chat-log li.note { align-self: center; background: none; color: var(--ink-soft); font-size: .82rem; text-align: center; padding-block: .1rem; }
 
 /* Playing alone with the computer: no one to chat with. */
-body[data-solo="yes"] .chat { display: none; }
+body[data-solo="yes"] :is(.chat, .videos, .media-row) { display: none; }
 
 /* Side dummies: a big corner index is all that shows of each card. */
 .card.mini .face { font-size: calc(var(--cw) * var(--s, 1) * var(--k) * .36); }

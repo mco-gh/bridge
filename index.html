@@ -117,7 +117,7 @@
 
       <p class="waiting" id="joining" hidden><span class="pulse" aria-hidden="true"></span><span>Joining the table…</span></p>
       <p class="error" id="lobby-error" role="alert" hidden></p>
-      <p class="privacy">Cards and chat go straight between your browsers. Nothing is stored anywhere.</p>
+      <p class="privacy">Cards, chat and video go straight between your browsers. Nothing is stored anywhere.</p>
     </section>
   </main>
 
@@ -174,7 +174,7 @@
       </div>
     </section>
 
-    <aside class="side" aria-label="Score, auction and chat">
+    <aside class="side" aria-label="Score, auction, video and chat">
       <div class="scores">
         <h2 class="side-title">Score <span id="score-note"></span></h2>
         <div class="tally">
@@ -189,6 +189,21 @@
         <h2 class="side-title">Auction</h2>
         <table class="auction small" id="side-auction-table"><thead><tr></tr></thead><tbody></tbody></table>
         <p class="help" id="meaning-note"></p>
+      </div>
+
+      <div class="videos" id="videos" data-count="0" data-me="off">
+        <div class="tiles" id="tiles"></div>
+        <div class="tile me"><video id="video-me" autoplay muted playsinline></video><span class="tile-name">You</span></div>
+      </div>
+      <div class="media-row" role="toolbar" aria-label="Camera and microphone">
+        <button class="btn small ghost toggle" type="button" id="btn-cam" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM17 10.500l4-2.500v8l-4-2.500"/></svg>
+          Camera
+        </button>
+        <button class="btn small ghost toggle" type="button" id="btn-mic" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>
+          Mic
+        </button>
       </div>
 
       <div class="chat" id="chat">
@@ -248,6 +263,7 @@
     <ul>
       <li><strong>Play with the computer</strong>: you sit South and the computer plays your partner and both opponents.</li>
       <li><strong>Start a table</strong>: send the code (or the link) to up to three friends. Anyone can tap an empty seat to move. When you deal, the computer takes every empty seat. If someone drops out mid-game, the computer plays their seat until they rejoin with the same code.</li>
+      <li><strong>Video and voice</strong>: once the cards are dealt at a table with friends, anyone can turn on their <strong>Camera</strong> or <strong>Mic</strong> beside the chat. Each person decides separately what to share, and you see a tile for everyone sharing with you.</li>
     </ul>
 
     <h3>Playing</h3>
@@ -268,7 +284,7 @@
     <p>It leads by the textbook. After that it deals out the cards it can’t see many times, in ways that fit the bidding and play so far, and works out each layout with <a href="https://github.com/dds-bridge/dds" target="_blank" rel="noopener">DDS</a>, Bo Haglund and Soren Hein’s double-dummy solver, playing whichever card does best on average. It never peeks at hidden hands.</p>
 
     <h3>Privacy</h3>
-    <p>Bridge is a static page. A public <a href="https://peerjs.com/" target="_blank" rel="noopener">PeerJS</a> server introduces the browsers using the table code; after that, cards and chat travel directly between each player and the host over WebRTC. The host’s browser shuffles, runs the computer players and sends each person only the cards their seat may see. Nothing is recorded, and only your settings and name are saved, in this browser.</p>
+    <p>Bridge is a static page. A public <a href="https://peerjs.com/" target="_blank" rel="noopener">PeerJS</a> server introduces the browsers using the table code; after that, cards and chat travel directly between each player and the host over WebRTC, and anyone’s camera and microphone go directly to each of the other players, only while they have them turned on. When no direct route can be found, an encrypted relay passes the traffic along without being able to read it. The host’s browser shuffles, runs the computer players and sends each person only the cards their seat may see. Nothing is recorded, and only your settings and name are saved, in this browser.</p>
 
     <div class="sheet-actions">
       <button class="btn primary" type="button" data-close autofocus>Got it</button>

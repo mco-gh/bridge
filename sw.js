@@ -19,6 +19,7 @@ const PRECACHE = [
   "./icons/icon-512.png",
   "./icons/maskable-512.png",
   "./manifest.webmanifest",
+  "./mesh.js",
   "./net.js",
   "./styles.css",
   "./vendor/peerjs.min.js",

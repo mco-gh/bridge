@@ -1,6 +1,6 @@
 # Bridge
 
-Peer-to-peer contract bridge for four, played in the browser at [mco.dev/bridge](https://mco.dev/bridge/). Start a table and share the code with up to three friends; the computer plays any seat nobody takes, and takes over a seat if its player drops out. There's chat, Chicago or rubber scoring, and a learning mode whose coach comments on every bid and card and allows take-backs.
+Peer-to-peer contract bridge for four, played in the browser at [mco.dev/bridge](https://mco.dev/bridge/). Start a table and share the code with up to three friends; the computer plays any seat nobody takes, and takes over a seat if its player drops out. There's chat, optional video and voice between the people at the table, Chicago or rubber scoring, and a learning mode whose coach comments on every bid and card and allows take-backs.
 
 It is a static app with no build step: serve the folder from any web server and open `index.html`.
 
@@ -9,7 +9,7 @@ It is a static app with no build step: serve the folder from any web server and 
 - `play.js` is the computer's card play. It leads by the textbook; after that it deals out the unseen cards many times, consistent with the bidding and with suits players have shown out of, solves each layout double dummy with DDS in a Web Worker (`dd-worker.js`), and plays the card that takes the most tricks on average. The coach uses the same numbers to compare your card with the best one.
 - `server.js` is the table, run by the host's browser: it seats people, shuffles (with `crypto.getRandomValues`), checks every call and card, plays the computer's seats, keeps snapshots for take-backs, and sends each player only what their seat may see.
 - `table.js` draws the table: each of the 52 cards is its own element, placed with CSS variables, so every move is a CSS transition. You always sit at the bottom.
-- `app.js` runs the lobby, the screen, the bidding box, the coach and chat. `net.js` and `ice.js` make the connections: a star, with every player linked to the host only.
+- `app.js` runs the lobby, the screen, the bidding box, the coach, chat and video. `net.js` and `ice.js` make the connections: a star, with every player linked to the host only. Video is the exception: `mesh.js` sends each player's camera and microphone straight to every other player on one-way PeerJS media calls, using a roster of PeerJS ids the host hands out.
 
 The host's browser is the only one that knows every card, so other players can't peek. Nothing is stored anywhere except settings and your name, in your own browser.
 

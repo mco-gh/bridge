@@ -55,7 +55,7 @@ const brokerReason = (err) => ({
 
 /**
  * Open a room as the host.
- * on: ready(), join(id, hello), message(id, obj), leave(id), ended(reason)
+ * on: ready(), join(id, hello), message(id, obj), leave(id), call(media), ended(reason)
  * A player is identified by the id their browser chose, so a reconnecting
  * player replaces their own old link rather than appearing twice.
  */
@@ -88,6 +88,7 @@ export function hostRoom({ code, on }) {
     if (closed) return;
     peer = new Peer(PREFIX + code, { config: { iceServers: servers } });
     peer.on('open', () => on.ready?.());
+    peer.on('call', (media) => on.call ? on.call(media) : media.close());
 
     peer.on('connection', (c) => {
       const id = String(c.metadata?.id ?? '').slice(0, 64);
@@ -118,12 +119,16 @@ export function hostRoom({ code, on }) {
     peer.on('error', (err) => {
       const reason = brokerReason(err);
       if (reason === 'network' && links.size) return;
+      if (err.type === 'peer-unavailable') return;    // a video call to someone who just left
       if (reason) end(reason);
     });
   });
 
   const sendTo = (c, message) => { try { if (c?.open) c.send(message); } catch {} };
   return {
+    get peer() { return peer; },
+    /** The PeerJS id a player's browser connected from (to call them directly). */
+    peerOf(id) { return links.get(id)?.peer ?? null; },
     get count() { return links.size; },
     has: (id) => links.has(id),
     send(id, message) { sendTo(links.get(id), message); },
@@ -147,7 +152,7 @@ export function hostRoom({ code, on }) {
 
 /**
  * Join a room as a player.
- * on: open(), message(obj), ended(reason)
+ * on: open(), message(obj), call(media), ended(reason)
  * Reasons: 'lost' | 'noroom' | 'network' | 'browser' | 'unreachable'
  */
 export function joinRoom({ code, hello, on }) {
@@ -181,15 +186,19 @@ export function joinRoom({ code, hello, on }) {
       c.on('data', (data) => { if (data && typeof data === 'object') on.message?.(data); });
       c.on('close', () => end('lost'));
     });
+    peer.on('call', (media) => on.call ? on.call(media) : media.close());
     peer.on('disconnected', () => { if (!closed && !peer.destroyed) peer.reconnect(); });
     peer.on('error', (err) => {
       const reason = brokerReason(err);
       if (reason === 'network' && conn?.open) return;
+      // A video call to someone who just left; only the table itself going missing matters.
+      if (err.type === 'peer-unavailable' && conn?.open) return;
       if (reason) end(reason);
     });
   });
 
   return {
+    get peer() { return peer; },
     send(message) { try { if (conn?.open) conn.send(message); } catch {} },
     close() {
       if (closed) return;
