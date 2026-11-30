@@ -1,0 +1,904 @@
+// Bridge: the page logic. bridge.js knows the rules, bidding.js and play.js are
+// the computer players (and the coach), server.js runs the table in the host's
+// browser, table.js draws, net.js connects. This file runs the lobby, the
+// screen, the bidding box, the coach and chat.
+//
+// Everyone, the host included, sees the game only through the "state" messages
+// the table sends to their seat.
+import * as Bridge from './bridge.js';
+import { choose as adviseCall, explain as explainCall } from './bidding.js';
+import { choosePlay, explainPlay, warmUp } from './play.js';
+import { Table as Board, fan } from './table.js';
+import { Table } from './server.js';
+import { hostRoom, joinRoom, newCode, cleanCode, isFullCode, playerId } from './net.js';
+
+const $ = (id) => document.getElementById(id);
+const { STRAINS, SEATS, side, partner, callLabel } = Bridge;
+
+// ── Colors ───────────────────────────────────────────────────────────────────
+const THEMES = {
+  Clubhouse: { felt: '#1e6f50', rail: '#5b3a1e', backA: '#1f4e9c', backB: '#f2d9a6' },
+  Carnival: { felt: '#2a1f5c', rail: '#6c4cf1', backA: '#ee4266', backB: '#ffd23f' },
+  Ocean: { felt: '#0b3954', rail: '#087e8b', backA: '#1a659e', backB: '#4ecdc4' },
+  Sunset: { felt: '#e36414', rail: '#5f0f40', backA: '#0f4c5c', backB: '#ffb347' },
+  Sorbet: { felt: '#7cc6c9', rail: '#457b9d', backA: '#ff5d8f', backB: '#ffd166' },
+};
+const CSS_VAR = { felt: '--felt', rail: '--rail', backA: '--back-a', backB: '--back-b' };
+
+function loadColors() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('bridge-colors'));
+    if (saved && Object.keys(CSS_VAR).every((k) => /^#[0-9a-f]{6}$/i.test(saved[k]))) return saved;
+  } catch {}
+  return { ...THEMES.Clubhouse };
+}
+let colors = loadColors();
+
+function applyColors(save = false) {
+  for (const [key, name] of Object.entries(CSS_VAR)) document.documentElement.style.setProperty(name, colors[key]);
+  for (const input of document.querySelectorAll('[data-color]')) input.value = colors[input.dataset.color];
+  for (const button of $('theme-list').children) {
+    const theme = THEMES[button.dataset.theme];
+    button.setAttribute('aria-pressed', String(Object.keys(CSS_VAR).every((k) => theme[k] === colors[k])));
+  }
+  if (save) try { localStorage.setItem('bridge-colors', JSON.stringify(colors)); } catch {}
+}
+for (const [name, theme] of Object.entries(THEMES)) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'theme';
+  button.dataset.theme = name;
+  for (const [key, cssVar] of Object.entries(CSS_VAR)) button.style.setProperty(cssVar, theme[key]);
+  const swatch = document.createElement('span');
+  swatch.className = 'theme-swatch';
+  swatch.setAttribute('aria-hidden', 'true');
+  swatch.append(document.createElement('i'));
+  button.append(swatch, name);
+  button.addEventListener('click', () => { colors = { ...theme }; applyColors(true); });
+  $('theme-list').append(button);
+}
+for (const input of document.querySelectorAll('[data-color]')) {
+  input.addEventListener('input', () => { colors[input.dataset.color] = input.value; applyColors(true); });
+}
+applyColors();
+
+function applySuits(save = false) {
+  const four = $('four-color').checked;
+  document.documentElement.classList.toggle('two-color', !four);
+  if (save) try { localStorage.setItem('bridge-four-color', four ? '1' : '0'); } catch {}
+}
+try { $('four-color').checked = localStorage.getItem('bridge-four-color') !== '0'; } catch {}
+$('four-color').addEventListener('change', () => applySuits(true));
+applySuits();
+
+let confirmPlay = false;
+try { confirmPlay = localStorage.getItem('bridge-confirm') === '1'; } catch {}
+$('confirm-play').checked = confirmPlay;
+$('confirm-play').addEventListener('change', () => {
+  confirmPlay = $('confirm-play').checked;
+  try { localStorage.setItem('bridge-confirm', confirmPlay ? '1' : '0'); } catch {}
+});
+
+// ── Lobby choices ────────────────────────────────────────────────────────────
+const store = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
+const recall = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+
+$('my-name').value = recall('bridge-name') ?? '';
+$('my-name').addEventListener('change', () => store('bridge-name', $('my-name').value.trim()));
+const myName = () => $('my-name').value.trim().slice(0, 24) || 'Player';
+
+const SCORING_HELP = {
+  chicago: 'Four deals a round, each scored on its own, with vulnerability rotating.',
+  rubber: 'The classic game: the first side to win two games wins the rubber.',
+};
+for (const input of document.querySelectorAll('input[name="scoring"]')) {
+  input.checked = input.value === (recall('bridge-scoring') ?? 'chicago');
+  input.addEventListener('change', () => { store('bridge-scoring', input.value); $('scoring-help').textContent = SCORING_HELP[input.value]; });
+}
+$('scoring-help').textContent = SCORING_HELP[recall('bridge-scoring') ?? 'chicago'] ?? SCORING_HELP.chicago;
+const scoringPick = () => document.querySelector('input[name="scoring"]:checked')?.value ?? 'chicago';
+$('learn-toggle').checked = recall('bridge-learn') === '1';
+$('learn-toggle').addEventListener('change', () => store('bridge-learn', $('learn-toggle').checked ? '1' : '0'));
+
+// A good hand for the lobby.
+const C = (s, r) => s * 13 + r;
+fan($('preview'), Bridge.sortHand([C(3, 12), C(3, 11), C(3, 9), C(3, 7), C(3, 3), C(2, 12), C(2, 10), C(2, 4), C(0, 11), C(0, 8), C(0, 5), C(1, 12), C(1, 2)]));
+
+// ── Toast ────────────────────────────────────────────────────────────────────
+const toastEl = $('toast');
+const nativePopover = 'showPopover' in toastEl;
+if (!nativePopover) toastEl.removeAttribute('popover');
+let toastTimer = 0;
+function toast(message) {
+  clearTimeout(toastTimer);
+  toastEl.textContent = message;
+  if (nativePopover) {
+    if (toastEl.matches(':popover-open')) toastEl.hidePopover();
+    toastEl.showPopover();
+  } else toastEl.classList.add('show');
+  toastTimer = setTimeout(() => {
+    if (nativePopover) toastEl.hidePopover();
+    else toastEl.classList.remove('show');
+  }, 3800);
+}
+
+// ── Connection ───────────────────────────────────────────────────────────────
+let table = null;        // host only: the table itself
+let room = null;         // host only: the links to guests
+let link = null;         // guest only: the link to the host
+let host = false;
+let solo = false;
+let code = '';
+let myId = 'host';
+let S = null;            // the latest state from the table, for my seat
+
+const PROBLEMS = {
+  noroom: 'No table found with that code. Check it and try again.',
+  full: 'That table already has four players.',
+  network: 'Couldn’t reach the connection service. Check your internet and try again.',
+  browser: 'This browser can’t make peer-to-peer connections.',
+  lost: 'The connection dropped.',
+  left: 'The host closed the table.',
+  unreachable: 'Couldn’t connect to the table. Try again, or try a different network or browser.',
+};
+
+function send(message) {
+  if (table) table.handle(myId, message);
+  else link?.send(message);
+}
+
+function deliver(id, message) {
+  if (id === myId) onMessage(message);
+  else room?.send(id, message);
+}
+
+function startTable(alone) {
+  host = true;
+  solo = alone;
+  myId = 'host';
+  code = alone ? '' : newCode();
+  store('bridge-name', myName());
+  table = new Table({ send: deliver, hostId: myId, hostName: myName(), scoring: scoringPick(), learning: $('learn-toggle').checked, code });
+  warmUp();
+  if (alone) {
+    table.start();
+    return;
+  }
+  setLobby('opening');
+  openRoom();
+}
+
+function openRoom() {
+  const mine = hostRoom({
+    code,
+    on: {
+      ready: () => { if (room === mine) render(); },
+      join(id, hello) {
+        if (room !== mine) return;
+        if (!table.join(id, hello?.name)) mine.kick(id, { t: 'full' });
+      },
+      message(id, msg) { if (room === mine) table.handle(id, msg); },
+      leave(id) { if (room === mine) table.leave(id); },
+      ended(reason) {
+        if (room !== mine) return;
+        room = null;
+        if (reason === 'taken' && !table.started) {
+          code = newCode();
+          table.code = code;
+          return openRoom();
+        }
+        if (!table.started) return toLobby(PROBLEMS[reason] ?? PROBLEMS.network);
+        toast('Lost the connection service; friends can’t rejoin until it’s back.');
+      },
+    },
+  });
+  room = mine;
+}
+
+function joinTable(text) {
+  const wanted = cleanCode(text);
+  if (!isFullCode(wanted)) return setLobby('idle', 'A table code looks like abc-def.');
+  host = false;
+  solo = false;
+  code = wanted;
+  myId = playerId();
+  store('bridge-name', myName());
+  history.replaceState(null, '', `#${code}`);
+  setLobby('joining');
+  connectGuest();
+}
+
+function connectGuest() {
+  const mine = joinRoom({
+    code,
+    hello: { name: myName() },
+    on: {
+      message(msg) { if (link === mine) onMessage(msg); },
+      ended(reason) {
+        if (link !== mine) return;
+        link = null;
+        if (!S) return toLobby(PROBLEMS[reason] ?? PROBLEMS.network);
+        if (reason === 'left') { toast(PROBLEMS.left); return toLobby(); }
+        $('lost-text').textContent = 'The link to the table dropped. Rejoin to take your seat back; the computer plays it meanwhile.';
+        if (!$('lost').open) $('lost').showModal();
+      },
+    },
+  });
+  link = mine;
+  warmUp();
+}
+
+function toLobby(error = '') {
+  if (table) { room?.close({ t: 'bye' }); table.close(); }
+  link?.close();
+  table = room = link = null;
+  S = null;
+  coach = null;
+  advice = null;
+  host = solo = false;
+  $('chat-log').replaceChildren();
+  $('chat-empty').hidden = false;
+  for (const id of ['lost', 'leave']) if ($(id).open) $(id).close();
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  show('lobby');
+  setLobby('idle', error);
+}
+
+function setLobby(state, error = '') {
+  $('setup').hidden = state !== 'idle';
+  $('room').hidden = state !== 'room';
+  $('joining').hidden = state !== 'joining' && state !== 'opening';
+  $('joining').lastElementChild.textContent = state === 'opening' ? 'Setting up your table…' : 'Joining the table…';
+  $('lobby-error').hidden = !error;
+  $('lobby-error').textContent = error;
+}
+
+function show(screen) {
+  $('lobby').hidden = screen !== 'lobby';
+  $('game').hidden = screen !== 'game';
+  document.body.dataset.solo = solo ? 'yes' : 'no';
+}
+
+$('solo-btn').addEventListener('click', () => startTable(true));
+$('host-btn').addEventListener('click', () => startTable(false));
+$('join-form').addEventListener('submit', (event) => { event.preventDefault(); joinTable($('join-code').value); });
+$('room-leave').addEventListener('click', () => toLobby());
+$('deal-btn').addEventListener('click', () => send({ t: 'start' }));
+for (const seatBtn of document.querySelectorAll('.mini-seat')) {
+  seatBtn.addEventListener('click', () => send({ t: 'sit', seat: Number(seatBtn.dataset.seat) }));
+}
+$('leave-yes').addEventListener('click', () => toLobby());
+$('lost-quit').addEventListener('click', () => toLobby());
+$('lost-rejoin').addEventListener('click', () => { $('lost').close(); connectGuest(); });
+$('lost').addEventListener('cancel', (event) => event.preventDefault());
+
+const inviteLink = () => `${location.origin}${location.pathname}#${code}`;
+if (navigator.share) {
+  $('share-btn').hidden = false;
+  $('share-btn').addEventListener('click', () => navigator.share({ title: 'Bridge', text: 'Come and play bridge!', url: inviteLink() }).catch(() => {}));
+}
+addEventListener('pagehide', (event) => {
+  if (event.persisted) return;
+  if (table) room?.close({ t: 'bye' });
+  link?.close();
+});
+
+// ── Messages from the table ──────────────────────────────────────────────────
+function onMessage(msg) {
+  switch (msg?.t) {
+    case 'state': return onState(msg);
+    case 'chat': return addChat(msg);
+    case 'full': return toLobby(PROBLEMS.full);
+    case 'bye': if (!host) { toast(PROBLEMS.left); toLobby(); } return;
+  }
+}
+
+let lastTricks = 0;
+let lastShowUntil = 0;
+let lastTimer = 0;
+let prevDealKey = '';
+
+function onState(state) {
+  const prev = S;
+  S = state;
+  if ($('lost').open) $('lost').close();
+  const d = S.deal;
+  if (d) {
+    const key = `${d.number}:${d.dealer}`;
+    if (key !== prevDealKey) { prevDealKey = key; lastTricks = 0; resultHidden = false; pendingCard = null; level = null; }
+    if (d.tricks.length > lastTricks && !d.trick?.cards.length) {
+      lastShowUntil = performance.now() + 1300;
+      clearTimeout(lastTimer);
+      lastTimer = setTimeout(render, 1350);
+    }
+    lastTricks = d.tricks.length;
+  }
+  if (S.tookBack) { coach = null; advice = null; toast('Taken back.'); }
+  if (prev?.started === false && S.started) toast('The cards are dealt. Good luck!');
+  render();
+  maybeAdvise();
+}
+
+// ── Drawing ──────────────────────────────────────────────────────────────────
+const board = new Board($('table'), onCard);
+let level = null;              // the level picked in the bidding box
+let pendingCard = null;        // tap-twice: the card picked up
+let resultHidden = false;
+let celebrated = '';
+
+const me = () => S?.you ?? 2;
+const isMine = (seat) => seat === me();
+const nameOf = (seat) => (isMine(seat) ? 'You' : S.seats[seat].name || SEATS[seat]);
+const short = (seat) => (isMine(seat) ? 'You' : S.seats[seat].bot ? SEATS[seat] : S.seats[seat].name || SEATS[seat]);
+
+function render() {
+  if (!S) return;
+  if (!S.started) {
+    show('lobby');
+    setLobby('room');
+    return renderRoom();
+  }
+  show('game');
+  const d = S.deal;
+  if (!d) return;
+  const my = me();
+  const myControl = d.phase === 'play' && Bridge.controller(d) === my && !S.tb;
+  const playable = new Set(myControl && d.hands[d.turn] ? Bridge.legalCards(d) : []);
+  if (!playable.has(pendingCard)) pendingCard = null;
+  const showLast = performance.now() < lastShowUntil;
+  const bubbles = [0, 1, 2, 3].map(() => '');
+  if (d.phase === 'auction') {
+    d.auction.forEach((call, i) => { bubbles[(d.dealer + i) % 4] = callLabel(call); });
+  }
+  board.show({
+    deal: d, me: my, playable, showLast, bubbles, pending: pendingCard,
+    names: [0, 1, 2, 3].map(short),
+    turn: d.phase === 'done' ? -1 : d.turn,
+    dim: true,
+  });
+  for (const el of document.querySelectorAll('.card.pending')) el.classList.remove('pending');
+  if (pendingCard !== null) document.querySelector(`.card[data-card="${pendingCard}"]`)?.classList.add('pending');
+
+  renderContract(d);
+  renderAuction($('auction-table'), d, true);
+  $('auction-box').hidden = d.phase !== 'auction';
+  $('side-auction').hidden = d.phase === 'auction';
+  if (d.phase !== 'auction') renderAuction($('side-auction-table'), d, false);
+  renderBidBox(d);
+  renderStatus(d, myControl);
+  renderCoach();
+  renderTakeback();
+  renderScores();
+  renderResult(d);
+}
+
+function renderRoom() {
+  const my = me();
+  $('room-invite').hidden = !code;
+  $('code-text').textContent = code;
+  for (const btn of document.querySelectorAll('.mini-seat')) {
+    const seat = Number(btn.dataset.seat);
+    const info = S.seats[seat];
+    btn.classList.toggle('taken', info.taken);
+    btn.classList.toggle('you', seat === my);
+    btn.innerHTML = '<b></b><span></span>';
+    btn.firstChild.textContent = SEATS[seat];
+    btn.lastChild.textContent = seat === my ? `${info.name} (you)` : info.taken ? info.name : 'Computer';
+    btn.disabled = info.taken;
+    btn.setAttribute('aria-label', `${SEATS[seat]}: ${btn.lastChild.textContent}${info.taken ? '' : '. Tap to sit here.'}`);
+  }
+  const people = S.seats.filter((s) => s.taken).length;
+  $('room-note').textContent = people === 1 ? 'Just you so far.' : `${people} people at the table.`;
+  $('deal-btn').hidden = !host;
+  $('room-waiting').hidden = host;
+  $('room-help').hidden = false;
+}
+
+const strainClass = (strain) => (strain < 4 ? `s${strain}` : '');
+
+function callHTML(call) {
+  const b = Bridge.parseBid(call);
+  if (!b) return `<span class="call-${call === 'P' ? 'p' : 'x'}">${callLabel(call)}</span>`;
+  return `${b.level}<span class="${strainClass(b.strain)}">${STRAINS[b.strain]}</span>`;
+}
+
+function renderContract(d) {
+  const box = $('contract-box');
+  if (d.phase === 'auction' || !d.contract) { box.hidden = true; return; }
+  box.hidden = false;
+  const c = d.contract;
+  const by = isMine(c.declarer) ? 'you' : short(c.declarer);
+  const us = side(me());
+  box.innerHTML = `<span><b>${c.level}<span class="${strainClass(c.strain)}">${STRAINS[c.strain]}</span>${['', '×', '××'][c.doubled]}</b> by ${escapeHTML(by)}</span><span class="tricks">Tricks: we ${d.won[us]} · they ${d.won[1 - us]}</span>`;
+}
+
+const escapeHTML = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+let selectedCall = -1;
+function renderAuction(tableEl, d, center) {
+  const cols = [3, 0, 1, 2];               // West, North, East, South
+  const head = tableEl.tHead.rows[0];
+  head.replaceChildren(...cols.map((seat) => {
+    const th = document.createElement('th');
+    th.textContent = isMine(seat) ? 'You' : SEATS[seat];
+    th.classList.toggle('vul', d.vul[side(seat)]);
+    th.classList.toggle('you', isMine(seat));
+    th.title = `${SEATS[seat]}${d.vul[side(seat)] ? ', vulnerable' : ''}`;
+    return th;
+  }));
+  const cells = [];
+  for (let k = 0; k < cols.indexOf(d.dealer); k++) cells.push(null);
+  d.auction.forEach((call, i) => cells.push({ call, i }));
+  if (d.phase === 'auction') cells.push({ next: true });
+  const body = tableEl.tBodies[0];
+  const rows = [];
+  for (let r = 0; r < cells.length; r += 4) {
+    const tr = document.createElement('tr');
+    for (let k = 0; k < 4; k++) {
+      const cell = cells[r + k];
+      const td = document.createElement('td');
+      if (cell?.next) td.innerHTML = '<span class="next">?</span>';
+      else if (cell) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.innerHTML = callHTML(cell.call);
+        btn.disabled = !S.learning;
+        btn.setAttribute('aria-pressed', String(selectedCall === cell.i));
+        btn.setAttribute('aria-label', `${SEATS[(d.dealer + cell.i) % 4]}: ${callLabel(cell.call)}`);
+        btn.addEventListener('click', () => showMeaning(cell.i));
+        td.append(btn);
+      }
+      tr.append(td);
+    }
+    rows.push(tr);
+  }
+  body.replaceChildren(...rows);
+  if (center) tableEl.parentElement.scrollTop = tableEl.parentElement.scrollHeight;
+}
+
+function showMeaning(i) {
+  const d = S.deal;
+  selectedCall = i;
+  const seat = (d.dealer + i) % 4;
+  const text = explainCall(d.auction, d.dealer, d.vul, i);
+  coach = { text: `${nameOf(seat)}${isMine(seat) ? '' : '’s'} ${callLabel(d.auction[i])}${isMine(seat) ? ' showed' : ' shows'}: ${text}`, mood: '', undo: false };
+  render();
+}
+
+function renderBidBox(d) {
+  const box = $('bid-box');
+  const mine = d.phase === 'auction' && d.turn === me() && !S.tb;
+  box.hidden = !mine;
+  if (!mine) { level = null; return; }
+  const legal = new Set(Bridge.legalCalls(d));
+  const minRank = Bridge.bidRank(Bridge.auctionState(d.auction, d.dealer).last) + 1;
+  const minLevel = Math.floor(minRank / 5) + 1;
+  if (level !== null && level < minLevel) level = null;
+  $('levels').replaceChildren(...[1, 2, 3, 4, 5, 6, 7].map((n) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn level';
+    b.textContent = n;
+    b.disabled = n < minLevel;
+    b.setAttribute('aria-pressed', String(level === n));
+    b.addEventListener('click', () => { level = level === n ? null : n; render(); });
+    return b;
+  }));
+  $('strains').replaceChildren(...[0, 1, 2, 3, 4].map((s) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `btn strain s${s}`;
+    b.textContent = STRAINS[s];
+    const call = level ? Bridge.bid(level, s) : null;
+    b.disabled = !call || !legal.has(call);
+    b.setAttribute('aria-label', call ? callLabel(call) : `${STRAINS[s]} (pick a level first)`);
+    b.addEventListener('click', () => { if (call) makeCall(call); });
+    return b;
+  }));
+  for (const b of box.querySelectorAll('.call')) b.disabled = !legal.has(b.dataset.call);
+}
+
+for (const b of document.querySelectorAll('.bid-box .call')) b.addEventListener('click', () => makeCall(b.dataset.call));
+
+function renderStatus(d, myControl) {
+  let text = '';
+  const my = me();
+  if (S.tb?.from === my) text = 'Waiting for the others to allow your take-back…';
+  else if (d.phase === 'auction') {
+    text = d.turn === my ? (level ? `Level ${level}: now pick a suit or no trumps.` : 'Your call. Pick a level, then a suit, or pass.') : `${short(d.turn)} ${S.seats[d.turn].bot ? 'is thinking' : 'to call'}…`;
+  } else if (d.phase === 'play') {
+    const dummy = Bridge.dummyOf(d);
+    const lead = !d.trick.cards.length;
+    if (myControl) {
+      const fromDummy = d.turn === dummy;
+      text = `${lead ? (d.tricks.length ? 'Your lead' : 'Your opening lead') : 'Your turn'}${fromDummy ? ' from the dummy' : ''}.${pendingCard !== null ? ' Tap the card again to play it.' : ''}`;
+      if (d.contract.declarer === my && !d.tricks.length && !lead && d.trick.cards.length === 1) text += ' The dummy is down: you play its cards too.';
+    } else {
+      const who = Bridge.controller(d);
+      text = who === my ? '' : `${short(d.turn === dummy ? who : d.turn)}${d.turn === dummy ? ' plays from the dummy' : ' to play'}…`;
+    }
+  } else if (d.result?.passedOut) text = 'Passed out: nobody bid.';
+  else text = 'The deal is over.';
+  $('status').textContent = text;
+  $('undo').hidden = !S.canUndo;
+  $('hint').hidden = !S.learning || !myTurn();
+}
+
+const myTurn = () => {
+  const d = S?.deal;
+  if (!d || S.tb) return false;
+  if (d.phase === 'auction') return d.turn === me();
+  if (d.phase === 'play') return Bridge.controller(d) === me();
+  return false;
+};
+
+function renderTakeback() {
+  const tb = S.tb;
+  const ask = tb && tb.need.includes(me()) && !tb.yes.includes(me());
+  $('tb-offer').hidden = !ask;
+  if (ask) $('tb-text').textContent = `${nameOf(tb.from)} would like to take back their last ${S.deal.phase === 'auction' ? 'call' : 'card'} (which undoes yours too).`;
+}
+$('tb-yes').addEventListener('click', () => send({ t: 'tb', yes: true }));
+$('tb-no').addEventListener('click', () => send({ t: 'tb', yes: false }));
+$('undo').addEventListener('click', () => send({ t: 'undo' }));
+$('coach-undo').addEventListener('click', () => send({ t: 'undo' }));
+
+function renderScores() {
+  const m = S.match;
+  if (!m) return;
+  const us = side(me());
+  $('us-label').textContent = `We (${us === 0 ? 'N–S' : 'E–W'})`;
+  $('them-label').textContent = `They (${us === 0 ? 'E–W' : 'N–S'})`;
+  $('total-us').textContent = m.totals[us];
+  $('total-them').textContent = m.totals[1 - us];
+  $('score-note').textContent = m.scoring === 'rubber' ? '· rubber' : `· Chicago, deal ${(m.dealNo % 4) + 1} of 4`;
+  const rn = $('rubber-note');
+  rn.hidden = m.scoring !== 'rubber';
+  if (m.scoring === 'rubber') {
+    const r = m.rubber;
+    rn.textContent = `Games: we ${r.games[us]}, they ${r.games[1 - us]} · towards game: ${r.below[us]}–${r.below[1 - us]}${r.rubbers ? ` · rubbers played: ${r.rubbers}` : ''}`;
+  }
+  const log = $('deal-log');
+  log.replaceChildren(...m.log.map((line) => {
+    const li = document.createElement('li');
+    const mineScore = line.score[us] - line.score[1 - us];
+    li.className = mineScore > 0 ? 'us' : mineScore < 0 ? 'them' : '';
+    li.innerHTML = '<span></span><span></span><b></b>';
+    li.children[0].textContent = line.number;
+    if (!line.contract) li.children[1].textContent = 'Passed out';
+    else {
+      const c = line.contract;
+      const diff = line.tricks - (c.level + 6);
+      li.children[1].textContent = `${Bridge.contractLabel(c)} ${'NESW'[c.declarer]} ${diff === 0 ? '=' : diff > 0 ? `+${diff}` : `−${-diff}`}${line.notes.filter((n) => n !== 'Passed out').length ? ` · ${line.notes.join(' · ')}` : ''}`;
+    }
+    li.children[2].textContent = mineScore > 0 ? `+${mineScore}` : mineScore < 0 ? `−${-mineScore}` : '–';
+    return li;
+  }));
+  log.scrollTop = log.scrollHeight;
+}
+
+function renderResult(d) {
+  const panel = $('result');
+  const over = d.phase === 'done';
+  panel.hidden = !over || resultHidden;
+  $('show-result').hidden = !over || !resultHidden;
+  if (!over) { celebrated = ''; return; }
+  const us = side(me());
+  const line = S.match.log.at(-1);
+  let title;
+  let sub;
+  const lines = [];
+  if (d.result.passedOut) {
+    title = 'Passed out';
+    sub = 'Nobody opened the bidding, so there’s no score. On to the next deal.';
+  } else {
+    const c = d.contract;
+    const decl = side(c.declarer);
+    const need = c.level + 6;
+    const made = d.result.tricks;
+    const by = isMine(c.declarer) ? 'You' : isMine(partner(c.declarer)) ? 'Partner' : short(c.declarer);
+    const ok = made >= need;
+    title = `${Bridge.contractLabel(c)} ${ok ? (made === need ? 'made' : `made with ${made - need} over`) : `down ${need - made}`}`;
+    sub = `${by} took ${made} trick${made === 1 ? '' : 's'} as declarer${decl === us ? '' : ' against you'}.`;
+    for (const [what, pts] of d.result.parts) lines.push([what, pts > 0 ? `+${pts}` : `${pts}`]);
+    const mine = line.score[us] - line.score[1 - us];
+    lines.push(['This deal for us', mine > 0 ? `+${mine}` : mine < 0 ? `−${-mine}` : '0']);
+    for (const note of line.notes) lines.push([note, '']);
+    panel.dataset.mood = mine > 0 ? 'win' : 'lose';
+  }
+  if (S.match.scoring === 'chicago' && Bridge.roundOver(S.match) && !d.result.passedOut) {
+    sub += ` That’s a round of four: we ${S.match.totals[us]}, they ${S.match.totals[1 - us]}.`;
+  }
+  $('result-title').textContent = title;
+  $('result-sub').textContent = sub;
+  $('result-lines').replaceChildren(...lines.flatMap(([t, v]) => {
+    const dt = document.createElement('dt');
+    dt.textContent = t;
+    const dd = document.createElement('dd');
+    dd.textContent = v;
+    return [dt, dd];
+  }));
+  const waiting = [0, 1, 2, 3].filter((s) => S.seats[s].taken && !S.ready[s] && !isMine(s));
+  $('next').textContent = S.ready[me()] ? `Waiting for ${waiting.map(short).join(', ') || 'the deal'}…` : 'Next deal';
+  $('next').disabled = Boolean(S.ready[me()]);
+  $('replay').hidden = !S.learning || !(host || S.seats.filter((s) => s.taken).length === 1);
+
+  const key = `${d.number}:${d.hands[0]?.[0]}`;
+  if (celebrated === key || d.result.passedOut) return;
+  celebrated = key;
+  const confetti = $('confetti');
+  confetti.replaceChildren();
+  if (!(line.score[us] > line.score[1 - us] && line.score[us] >= 300)) return;
+  const shades = [colors.backA, colors.backB, '#ffc83d', '#19c3a3', '#3db8ff', '#ffffff'];
+  for (let n = 0; n < 50; n++) {
+    const bit = document.createElement('i');
+    bit.style.setProperty('--left', `${Math.random() * 100}%`);
+    bit.style.setProperty('--delay', `${Math.random() * 0.9}s`);
+    bit.style.setProperty('--spin', `${(Math.random() - 0.5) * 900}deg`);
+    bit.style.background = shades[n % shades.length];
+    confetti.append(bit);
+  }
+}
+$('next').addEventListener('click', () => send({ t: 'ready' }));
+$('replay').addEventListener('click', () => send({ t: 'replay' }));
+$('hide-result').addEventListener('click', () => { resultHidden = true; render(); });
+$('show-result').addEventListener('click', () => { resultHidden = false; render(); });
+
+// ── My actions ───────────────────────────────────────────────────────────────
+function makeCall(call) {
+  const d = S?.deal;
+  if (!d || d.phase !== 'auction' || d.turn !== me()) return;
+  level = null;
+  if (S.learning) judgeCall(call);
+  send({ t: 'call', call });
+}
+
+function onCard(card) {
+  const d = S?.deal;
+  if (!d || d.phase !== 'play' || Bridge.controller(d) !== me() || S.tb) return;
+  if (!Bridge.legalCards(d).includes(card)) return;
+  if (confirmPlay && pendingCard !== card) {
+    pendingCard = card;
+    return render();
+  }
+  pendingCard = null;
+  if (S.learning) judgeCard(card);
+  send({ t: 'play', card });
+}
+
+// ── The coach (learning mode) ────────────────────────────────────────────────
+let coach = null;       // { text, mood, undo }
+let advice = null;      // { key, call | card, why, scores, pending }
+
+const turnKey = (d) => `${d.number}:${d.auction.length}:${d.tricks.length}:${d.trick?.cards.length ?? 0}`;
+
+/** Work out the coach's choice as soon as it's my turn, so Hint and feedback are instant. */
+function maybeAdvise() {
+  if (!S?.learning || !myTurn()) return;
+  const d = S.deal;
+  const key = turnKey(d);
+  if (advice?.key === key) return;
+  if (d.phase === 'auction') {
+    const a = adviseCall(Bridge.remaining(d, me()), d.auction, d.dealer, d.vul);
+    advice = { key, ...a };
+    return;
+  }
+  const snapshot = structuredClone(d);
+  const entry = { key, pending: null };
+  entry.pending = choosePlay(snapshot).then((a) => { Object.assign(entry, a); entry.pending = null; return entry; }).catch(() => null);
+  advice = entry;
+}
+
+function renderCoach() {
+  const box = $('coach');
+  box.hidden = !S.learning || !coach;
+  if (!coach) return;
+  $('coach-text').textContent = coach.text;
+  box.dataset.mood = coach.mood ?? '';
+  $('coach-undo').hidden = !coach.undo || !S.canUndo;
+  if (!$('coach-undo').hidden) $('undo').hidden = true;
+}
+
+$('hint').addEventListener('click', async () => {
+  maybeAdvise();
+  const a = advice;
+  if (!a) return;
+  if (a.pending) {
+    coach = { text: 'Thinking…', mood: '' };
+    render();
+    await a.pending;
+  }
+  if (advice !== a) return;
+  const what = a.call ? callLabel(a.call) : Bridge.label(a.card);
+  coach = { text: `I’d ${a.call ? 'bid' : 'play'} ${what}. ${a.why}`, mood: '' };
+  render();
+});
+
+function judgeCall(call) {
+  const d = S.deal;
+  if (advice?.key !== turnKey(d)) advice = { key: turnKey(d), ...adviseCall(Bridge.remaining(d, me()), d.auction, d.dealer, d.vul) };
+  const a = advice;
+  if (a.call === call) {
+    coach = { text: `👍 ${callLabel(call)}: ${a.why}`, mood: 'good' };
+  } else {
+    const yours = explainCall([...d.auction, call], d.dealer, d.vul, d.auction.length);
+    coach = {
+      text: `The system bid is ${callLabel(a.call)}: ${a.why} Your ${callLabel(call)} tells partner: ${yours}`,
+      mood: 'warn', undo: true,
+    };
+  }
+  selectedCall = -1;
+}
+
+async function judgeCard(card) {
+  const d = structuredClone(S.deal);
+  let a = advice?.key === turnKey(d) ? advice : null;
+  if (!a) { maybeAdvise(); a = advice; }
+  if (a?.pending) {
+    coach = { text: 'Checking that card…', mood: '' };
+    render();
+    await a.pending;
+  }
+  if (!a || a.card === undefined) return;
+  const seat = d.turn;
+  const why = explainPlay(d, seat, card);
+  if (a.scores) {
+    const best = Math.max(...a.scores.values());
+    const mine = a.scores.get(card) ?? best;
+    const lost = best - mine;
+    if (lost < 0.2) coach = { text: `👍 ${Bridge.label(card)}. ${why}`, mood: 'good' };
+    else {
+      coach = {
+        text: `The ${Bridge.label(a.card)} would take about ${lost.toFixed(1)} more trick${lost.toFixed(1) === '1.0' ? '' : 's'} on average, across ${a.samples} ways the hidden cards could lie. ${a.why}`,
+        mood: 'warn', undo: true,
+      };
+    }
+  } else if (a.card === card || (Bridge.suitOf(a.card) === Bridge.suitOf(card) && Bridge.rankOf(a.card) < 8 && Bridge.rankOf(card) < 8 && d.tricks.length === 0 && false)) {
+    coach = { text: `👍 ${Bridge.label(card)}. ${a.why}`, mood: 'good' };
+  } else {
+    coach = { text: `The textbook ${d.tricks.length || d.trick.cards.length ? 'card' : 'lead'} is the ${Bridge.label(a.card)}: ${a.why}`, mood: 'warn', undo: true };
+  }
+  render();
+}
+
+// ── Chat ─────────────────────────────────────────────────────────────────────
+let chatVisible = true;
+new IntersectionObserver(([entry]) => { chatVisible = entry.isIntersecting; }).observe($('chat-log'));
+
+function addChat(msg) {
+  const text = String(msg.text ?? '');
+  if (!text.trim()) return;
+  const log = $('chat-log');
+  const item = document.createElement('li');
+  const mine = msg.from === myId;
+  item.className = msg.note ? 'note' : mine ? 'me' : 'them';
+  if (!msg.note && !mine) {
+    const who = document.createElement('span');
+    who.className = 'who';
+    who.textContent = `${msg.name}${msg.seat !== null && msg.seat !== undefined ? ` (${SEATS[msg.seat]})` : ''}`;
+    item.append(who);
+  }
+  if (mine) {
+    const label = document.createElement('span');
+    label.className = 'visually-hidden';
+    label.textContent = 'You: ';
+    item.append(label);
+  }
+  item.append(text);
+  log.append(item);
+  log.scrollTop = log.scrollHeight;
+  $('chat-empty').hidden = true;
+  if (!mine && !msg.note && !chatVisible) toast(`💬 ${msg.name}: ${text.length > 80 ? `${text.slice(0, 80)}…` : text}`);
+}
+
+$('chat-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const input = $('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+  send({ t: 'chat', text });
+  input.value = '';
+});
+
+// ── Dialogs ──────────────────────────────────────────────────────────────────
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let displayTransitions;
+function canAnimateExit() {
+  if (displayTransitions === undefined) {
+    displayTransitions = false;
+    if (CSS.supports?.('transition-behavior', 'allow-discrete')) {
+      const probe = document.createElement('div');
+      probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+      document.body.append(probe);
+      void getComputedStyle(probe).display;
+      probe.style.display = 'none';
+      displayTransitions = getComputedStyle(probe).display === 'block';
+      probe.remove();
+    }
+  }
+  return displayTransitions && CSS.supports?.('overlay', 'auto');
+}
+
+async function closeDialog(dialog) {
+  if (!canAnimateExit()) {
+    dialog.setAttribute('data-closing', '');
+    const running = dialog.getAnimations({ subtree: true });
+    if (running.length) await Promise.race([Promise.allSettled(running.map((a) => a.finished)), sleep(2000)]);
+    if (!dialog.hasAttribute('data-closing')) return;
+    dialog.removeAttribute('data-closing');
+  }
+  dialog.close();
+}
+
+for (const dialog of document.querySelectorAll('dialog')) {
+  if (dialog.id === 'lost') continue;
+  dialog.addEventListener('cancel', (event) => { event.preventDefault(); closeDialog(dialog); });
+  for (const button of dialog.querySelectorAll('[data-close]')) button.addEventListener('click', () => closeDialog(dialog));
+}
+$('leave').addEventListener('toggle', () => {
+  $('leave-text').textContent = host && !solo ? 'The table closes for everyone.' : solo ? 'This game ends.' : 'The computer will take your seat.';
+});
+
+if (!('closedBy' in HTMLDialogElement.prototype)) {
+  const outside = (e, dialog) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dialog); });
+    dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, dialog)) closeDialog(dialog); });
+  }
+}
+
+// ── Copy buttons ─────────────────────────────────────────────────────────────
+const copyTimers = new WeakMap();
+let lastCopyMessage = '';
+async function copy(button, command) {
+  const text = command === '--copy-link' ? inviteLink() : code;
+  let ok = true;
+  try { await navigator.clipboard.writeText(text); } catch { ok = false; }
+  const tip = button.nextElementSibling;
+  clearTimeout(copyTimers.get(button));
+  tip.textContent = '';
+  let message = ok ? 'Copied' : 'Copy failed';
+  if (message === lastCopyMessage) message += ' ';
+  lastCopyMessage = message;
+  requestAnimationFrame(() => { tip.textContent = message; });
+  copyTimers.set(button, setTimeout(() => { tip.textContent = ''; }, 2000));
+}
+if ('CommandEvent' in window) {
+  document.addEventListener('command', (event) => {
+    if (event.command.startsWith('--copy')) copy(event.source, event.command);
+  }, true);
+} else {
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('button[command]');
+    if (!button) return;
+    const command = button.getAttribute('command');
+    if (command.startsWith('--copy')) copy(button, command);
+    if (command === 'show-modal') document.getElementById(button.getAttribute('commandfor'))?.showModal();
+  });
+}
+
+// ── Boot ─────────────────────────────────────────────────────────────────────
+setLobby('idle');
+addEventListener('hashchange', () => {
+  if (!S && !table && !link && location.hash.length > 1) joinTable(location.hash);
+});
+if (location.hash.length > 1) {
+  $('join-code').value = cleanCode(location.hash);
+  joinTable(location.hash);
+}
+
+// ── Appearance: Light (the default), Dark or System, saved in this browser. ──
+{
+  const schemeMeta = document.querySelector('meta[name="color-scheme"]');
+  for (const input of document.querySelectorAll('input[name="scheme"]')) {
+    input.checked = input.value === schemeMeta.content;
+    input.addEventListener('change', () => {
+      schemeMeta.content = input.value;
+      try { localStorage.setItem('bridge-scheme', input.value); } catch {}
+    });
+  }
+}

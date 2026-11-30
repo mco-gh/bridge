@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <rect width="40" height="40" rx="10" fill="#1e6f50"/>
+  <rect x="3.500" y="3.500" width="33" height="33" rx="7.500" fill="none" stroke="#f2d9a6" stroke-width="1.200" opacity=".55"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="13" text-anchor="middle">
+    <text x="13" y="18.500" fill="#ffffff">♠</text>
+    <text x="27" y="18.500" fill="#ff6b81">♥</text>
+    <text x="13" y="32.500" fill="#ffd23f">♦</text>
+    <text x="27" y="32.500" fill="#ffffff">♣</text>
+  </g>
+</svg>
