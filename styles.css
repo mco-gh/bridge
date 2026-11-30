@@ -644,7 +644,9 @@ body:has(#lobby[hidden]) .copyright { display: none; }
 /* ════════════════════════ Bridge ════════════════════════ */
 
 /* ── Lobby ── */
+.stack { grid-template-columns: minmax(0, 1fr); }
 .name-row { display: grid; gap: .35rem; font-weight: 800; }
+.name-row input { inline-size: 100%; min-inline-size: 0; }
 .name-row input {
   min-block-size: 2.75rem; padding: .4rem 1rem; border: 2px solid var(--line); border-radius: 999px;
   background: var(--surface-2); font-weight: 700;
