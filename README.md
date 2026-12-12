@@ -36,3 +36,11 @@ The app is an installable web app: `manifest.webmanifest` describes it, and `sw.
 ## Connecting through firewalls
 
 Browsers usually connect directly, with help from a public STUN server. When they can't (mobile data, strict routers), a TURN relay carries the traffic: `ice.js` fetches short-lived relay credentials from `/api/turn`, a Netlify Function in the mco.dev repo; if that isn't available it falls back to STUN only.
+
+## License
+
+Code by Marc Cohen is licensed under the [Apache License 2.0](LICENSE). If you
+redistribute it or build on it, keep the [NOTICE](NOTICE) file with your copy, as the
+license requires. I'd also appreciate a credit in your README and on any website or app
+you make from it, such as: *Based on [Bridge](https://github.com/mco-gh/bridge) by Marc Cohen.*
+Third-party code and data keep their own licenses, as noted above and in `vendor/`.
