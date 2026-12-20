@@ -5,11 +5,13 @@ Peer-to-peer contract bridge for four, played in the browser at [mco.dev/bridge]
 It is a static app with no build step: serve the folder from any web server and open `index.html`.
 
 - `bridge.js` is the rules: dealing, the auction, the play, and duplicate, Chicago and rubber scoring.
-- `bidding.js` is the computer's bidding, a simplified Standard American. Each situation is a list of rules (a call, a test on the hand, what the call shows, and a sentence explaining it). The same rules choose the computer's bids and explain anyone's bid, and what each player has shown is added up as the auction goes. When no rule fits, a "captain" adds up the partnership's points and fits.
+- `bidding.js` is the computer's bidding, a simplified Standard American. Each situation is a list of rules (a call, a test on the hand, what the call shows, and a sentence from `languages/` explaining it). The same rules choose the computer's bids and explain anyone's bid, and what each player has shown is added up as the auction goes. When no rule fits, a "captain" adds up the partnership's points and fits.
 - `play.js` is the computer's card play. It leads by the textbook; after that it deals out the unseen cards many times, consistent with the bidding and with suits players have shown out of, solves each layout double dummy with DDS in a Web Worker (`dd-worker.js`), and plays the card that takes the most tricks on average. The coach uses the same numbers to compare your card with the best one.
 - `server.js` is the table, run by the host's browser: it seats people, shuffles (with `crypto.getRandomValues`), checks every call and card, plays the computer's seats, keeps snapshots for take-backs, and sends each player only what their seat may see.
 - `table.js` draws the table: each of the 52 cards is its own element, placed with CSS variables, so every move is a CSS transition. You always sit at the bottom.
 - `app.js` runs the lobby, the screen, the bidding box, the coach, chat and video. `net.js` and `ice.js` make the connections: a star, with every player linked to the host only. Video is the exception: `mesh.js` sends each player's camera and microphone straight to every other player on one-way PeerJS media calls, using a roster of PeerJS ids the host hands out.
+- `languages/`: all the text, in English, French, Spanish and German. `i18n.js` puts it on the page.
+- `build/check-i18n.mjs`: finds missing or mismatched translations. Run it after changing any text.
 
 The host's browser is the only one that knows every card, so other players can't peek. Nothing is stored anywhere except settings and your name, in your own browser.
 

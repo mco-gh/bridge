@@ -12,9 +12,12 @@ import { Table as Board, fan } from './table.js';
 import { Table } from './server.js';
 import { hostRoom, joinRoom, newCode, cleanCode, isFullCode, playerId } from './net.js';
 import { Mesh } from './mesh.js';
+import { languagePicker, num, startLanguage, t, tn } from './i18n.js';
+
+startLanguage('bridge:lang');
 
 const $ = (id) => document.getElementById(id);
-const { STRAINS, SEATS, side, partner, callLabel } = Bridge;
+const { strainName, seatName, side, partner, callLabel } = Bridge;
 
 // ── Colors ───────────────────────────────────────────────────────────────────
 const THEMES = {
@@ -54,7 +57,7 @@ for (const [name, theme] of Object.entries(THEMES)) {
   swatch.className = 'theme-swatch';
   swatch.setAttribute('aria-hidden', 'true');
   swatch.append(document.createElement('i'));
-  button.append(swatch, name);
+  button.append(swatch, t(`theme.${name}`));
   button.addEventListener('click', () => { colors = { ...theme }; applyColors(true); });
   $('theme-list').append(button);
 }
@@ -86,18 +89,17 @@ const recall = (key) => { try { return localStorage.getItem(key); } catch { retu
 
 $('my-name').value = recall('bridge-name') ?? '';
 $('my-name').addEventListener('change', () => store('bridge-name', $('my-name').value.trim()));
-const myName = () => $('my-name').value.trim().slice(0, 24) || 'Player';
+const myName = () => $('my-name').value.trim().slice(0, 24) || t('player');
 
-const SCORING_HELP = {
-  chicago: 'Four deals a round, each scored on its own, with vulnerability rotating.',
-  rubber: 'The classic game: the first side to win two games wins the rubber.',
-};
 for (const input of document.querySelectorAll('input[name="scoring"]')) {
   input.checked = input.value === (recall('bridge-scoring') ?? 'chicago');
-  input.addEventListener('change', () => { store('bridge-scoring', input.value); $('scoring-help').textContent = SCORING_HELP[input.value]; });
+  input.addEventListener('change', () => { store('bridge-scoring', input.value); explainScoring(); });
 }
-$('scoring-help').textContent = SCORING_HELP[recall('bridge-scoring') ?? 'chicago'] ?? SCORING_HELP.chicago;
 const scoringPick = () => document.querySelector('input[name="scoring"]:checked')?.value ?? 'chicago';
+function explainScoring() {
+  $('scoring-help').textContent = t(scoringPick() === 'rubber' ? 'scoring.rubberHelp' : 'scoring.chicagoHelp');
+}
+explainScoring();
 $('learn-toggle').checked = recall('bridge-learn') === '1';
 $('learn-toggle').addEventListener('change', () => store('bridge-learn', $('learn-toggle').checked ? '1' : '0'));
 
@@ -137,15 +139,7 @@ const sharing = new Set(); // host only: who is sharing a camera or microphone
 let lastRoster = '';
 let rosterQueued = false;
 
-const PROBLEMS = {
-  noroom: 'No table found with that code. Check it and try again.',
-  full: 'That table already has four players.',
-  network: 'Couldn’t reach the connection service. Check your internet and try again.',
-  browser: 'This browser can’t make peer-to-peer connections.',
-  lost: 'The connection dropped.',
-  left: 'The host closed the table.',
-  unreachable: 'Couldn’t connect to the table. Try again, or try a different network or browser.',
-};
+const PROBLEMS = ['noroom', 'full', 'network', 'browser', 'lost', 'left', 'unreachable'];
 
 function send(message) {
   if (table && message.t === 'media') noteMedia(myId, message.on);
@@ -236,8 +230,8 @@ function openRoom() {
           table.code = code;
           return openRoom();
         }
-        if (!table.started) return toLobby(PROBLEMS[reason] ?? PROBLEMS.network);
-        toast('Lost the connection service; friends can’t rejoin until it’s back.');
+        if (!table.started) return toLobby(PROBLEMS.includes(reason) ? reason : 'network');
+        toast(t('toast.service'));
       },
     },
   });
@@ -247,7 +241,7 @@ function openRoom() {
 
 function joinTable(text) {
   const wanted = cleanCode(text);
-  if (!isFullCode(wanted)) return setLobby('idle', 'A table code looks like abc-def.');
+  if (!isFullCode(wanted)) return setLobby('idle', 'code');
   host = false;
   solo = false;
   code = wanted;
@@ -269,9 +263,9 @@ function connectGuest() {
       ended(reason) {
         if (link !== mine) return;
         link = null;
-        if (!S) return toLobby(PROBLEMS[reason] ?? PROBLEMS.network);
-        if (reason === 'left') { toast(PROBLEMS.left); return toLobby(); }
-        $('lost-text').textContent = 'The link to the table dropped. Rejoin to take your seat back; the computer plays it meanwhile.';
+        if (!S) return toLobby(PROBLEMS.includes(reason) ? reason : 'network');
+        if (reason === 'left') { toast(t('problem.left')); return toLobby(); }
+        $('lost-text').textContent = t('lostTable.rejoin');
         if (!$('lost').open) $('lost').showModal();
       },
     },
@@ -301,13 +295,16 @@ function toLobby(error = '') {
   setLobby('idle', error);
 }
 
+const lobby = {};          // what it shows, to show it again in another language
+/** `error` is the id of a text: 'full' shows `problem.full`. */
 function setLobby(state, error = '') {
+  Object.assign(lobby, { state, error });
   $('setup').hidden = state !== 'idle';
   $('room').hidden = state !== 'room';
   $('joining').hidden = state !== 'joining' && state !== 'opening';
-  $('joining').lastElementChild.textContent = state === 'opening' ? 'Setting up your table…' : 'Joining the table…';
+  $('joining').lastElementChild.textContent = t(state === 'opening' ? 'opening' : 'joining');
   $('lobby-error').hidden = !error;
-  $('lobby-error').textContent = error;
+  $('lobby-error').textContent = error && t(`problem.${error}`);
 }
 
 function show(screen) {
@@ -332,7 +329,7 @@ $('lost').addEventListener('cancel', (event) => event.preventDefault());
 const inviteLink = () => `${location.origin}${location.pathname}#${code}`;
 if (navigator.share) {
   $('share-btn').hidden = false;
-  $('share-btn').addEventListener('click', () => navigator.share({ title: 'Bridge', text: 'Come and play bridge!', url: inviteLink() }).catch(() => {}));
+  $('share-btn').addEventListener('click', () => navigator.share({ title: 'Bridge', text: t('share.text'), url: inviteLink() }).catch(() => {}));
 }
 addEventListener('pagehide', (event) => {
   if (event.persisted) return;
@@ -346,8 +343,8 @@ function onMessage(msg) {
     case 'state': return onState(msg);
     case 'chat': return addChat(msg);
     case 'peers': if (!host) mesh?.setRoster(msg.list); return;
-    case 'full': return toLobby(PROBLEMS.full);
-    case 'bye': if (!host) { toast(PROBLEMS.left); toLobby(); } return;
+    case 'full': return toLobby('full');
+    case 'bye': if (!host) { toast(t('problem.left')); toLobby(); } return;
   }
 }
 
@@ -371,8 +368,8 @@ function onState(state) {
     }
     lastTricks = d.tricks.length;
   }
-  if (S.tookBack) { coach = null; advice = null; toast('Taken back.'); }
-  if (prev?.started === false && S.started) toast('The cards are dealt. Good luck!');
+  if (S.tookBack) { coach = null; advice = null; toast(t('toast.takenBack')); }
+  if (prev?.started === false && S.started) toast(t('toast.dealt'));
   render();
   maybeAdvise();
 }
@@ -386,8 +383,8 @@ let celebrated = '';
 
 const me = () => S?.you ?? 2;
 const isMine = (seat) => seat === me();
-const nameOf = (seat) => (isMine(seat) ? 'You' : S.seats[seat].name || SEATS[seat]);
-const short = (seat) => (isMine(seat) ? 'You' : S.seats[seat].bot ? SEATS[seat] : S.seats[seat].name || SEATS[seat]);
+const short = (seat) => (isMine(seat) ? t('p2p.you') : S.seats[seat].bot ? seatName(seat) : S.seats[seat].name || seatName(seat));
+const nameOf = (seat) => (!isMine(seat) && S.seats[seat].bot ? t('seat.bot', { seat: seatName(seat) }) : short(seat));
 
 function render() {
   if (!S) return;
@@ -440,13 +437,13 @@ function renderRoom() {
     btn.classList.toggle('taken', info.taken);
     btn.classList.toggle('you', seat === my);
     btn.innerHTML = '<b></b><span></span>';
-    btn.firstChild.textContent = SEATS[seat];
-    btn.lastChild.textContent = seat === my ? `${info.name} (you)` : info.taken ? info.name : 'Computer';
+    btn.firstChild.textContent = seatName(seat);
+    btn.lastChild.textContent = seat === my ? t('room.you', { name: info.name }) : info.taken ? info.name : t('room.computer');
     btn.disabled = info.taken;
-    btn.setAttribute('aria-label', `${SEATS[seat]}: ${btn.lastChild.textContent}${info.taken ? '' : '. Tap to sit here.'}`);
+    btn.setAttribute('aria-label', t(info.taken ? 'room.seat' : 'room.sitHere', { seat: seatName(seat), who: btn.lastChild.textContent }));
   }
   const people = S.seats.filter((s) => s.taken).length;
-  $('room-note').textContent = people === 1 ? 'Just you so far.' : `${people} people at the table.`;
+  $('room-note').textContent = people === 1 ? t('room.alone') : t('room.people', { n: people });
   $('deal-btn').hidden = !host;
   $('room-waiting').hidden = host;
   $('room-help').hidden = false;
@@ -456,8 +453,8 @@ const strainClass = (strain) => (strain < 4 ? `s${strain}` : '');
 
 function callHTML(call) {
   const b = Bridge.parseBid(call);
-  if (!b) return `<span class="call-${call === 'P' ? 'p' : 'x'}">${callLabel(call)}</span>`;
-  return `${b.level}<span class="${strainClass(b.strain)}">${STRAINS[b.strain]}</span>`;
+  if (!b) return `<span class="call-${call === 'P' ? 'p' : 'x'}">${t(`inTable.${call}`)}</span>`;
+  return `${b.level}<span class="${strainClass(b.strain)}">${strainName(b.strain)}</span>`;
 }
 
 function renderContract(d) {
@@ -465,9 +462,10 @@ function renderContract(d) {
   if (d.phase === 'auction' || !d.contract) { box.hidden = true; return; }
   box.hidden = false;
   const c = d.contract;
-  const by = isMine(c.declarer) ? 'you' : short(c.declarer);
+  const by = isMine(c.declarer) ? t('contract.byYou') : t('contract.by', { name: short(c.declarer) });
   const us = side(me());
-  box.innerHTML = `<span><b>${c.level}<span class="${strainClass(c.strain)}">${STRAINS[c.strain]}</span>${['', '×', '××'][c.doubled]}</b> by ${escapeHTML(by)}</span><span class="tricks">Tricks: we ${d.won[us]} · they ${d.won[1 - us]}</span>`;
+  const tricks = t('contract.tricks', { we: d.won[us], they: d.won[1 - us] });
+  box.innerHTML = `<span><b>${c.level}<span class="${strainClass(c.strain)}">${strainName(c.strain)}</span>${['', '×', '××'][c.doubled]}</b> ${escapeHTML(by)}</span><span class="tricks">${tricks}</span>`;
 }
 
 const escapeHTML = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -478,10 +476,10 @@ function renderAuction(tableEl, d, center) {
   const head = tableEl.tHead.rows[0];
   head.replaceChildren(...cols.map((seat) => {
     const th = document.createElement('th');
-    th.textContent = isMine(seat) ? 'You' : SEATS[seat];
+    th.textContent = isMine(seat) ? t('p2p.you') : seatName(seat);
     th.classList.toggle('vul', d.vul[side(seat)]);
     th.classList.toggle('you', isMine(seat));
-    th.title = `${SEATS[seat]}${d.vul[side(seat)] ? ', vulnerable' : ''}`;
+    th.title = d.vul[side(seat)] ? t('auction.vulnerable', { seat: seatName(seat) }) : seatName(seat);
     return th;
   }));
   const cells = [];
@@ -502,7 +500,7 @@ function renderAuction(tableEl, d, center) {
         btn.innerHTML = callHTML(cell.call);
         btn.disabled = !S.learning;
         btn.setAttribute('aria-pressed', String(selectedCall === cell.i));
-        btn.setAttribute('aria-label', `${SEATS[(d.dealer + cell.i) % 4]}: ${callLabel(cell.call)}`);
+        btn.setAttribute('aria-label', t('auction.call', { seat: seatName((d.dealer + cell.i) % 4), call: callLabel(cell.call) }));
         btn.addEventListener('click', () => showMeaning(cell.i));
         td.append(btn);
       }
@@ -519,7 +517,8 @@ function showMeaning(i) {
   selectedCall = i;
   const seat = (d.dealer + i) % 4;
   const text = explainCall(d.auction, d.dealer, d.vul, i);
-  coach = { text: `${nameOf(seat)}${isMine(seat) ? '' : '’s'} ${callLabel(d.auction[i])}${isMine(seat) ? ' showed' : ' shows'}: ${text}`, mood: '', undo: false };
+  const call = callLabel(d.auction[i]);
+  coach = { text: isMine(seat) ? t('coach.yourCall', { call, text }) : t('coach.theirCall', { name: nameOf(seat), call, text }), mood: '', undo: false };
   render();
 }
 
@@ -546,10 +545,10 @@ function renderBidBox(d) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `btn strain s${s}`;
-    b.textContent = STRAINS[s];
+    b.textContent = strainName(s);
     const call = level ? Bridge.bid(level, s) : null;
     b.disabled = !call || !legal.has(call);
-    b.setAttribute('aria-label', call ? callLabel(call) : `${STRAINS[s]} (pick a level first)`);
+    b.setAttribute('aria-label', call ? callLabel(call) : t('bidBox.levelFirst', { suit: strainName(s) }));
     b.addEventListener('click', () => { if (call) makeCall(call); });
     return b;
   }));
@@ -561,22 +560,26 @@ for (const b of document.querySelectorAll('.bid-box .call')) b.addEventListener(
 function renderStatus(d, myControl) {
   let text = '';
   const my = me();
-  if (S.tb?.from === my) text = 'Waiting for the others to allow your take-back…';
+  if (S.tb?.from === my) text = t('status.takeback');
   else if (d.phase === 'auction') {
-    text = d.turn === my ? (level ? `Level ${level}: now pick a suit or no trumps.` : 'Your call. Pick a level, then a suit, or pass.') : `${short(d.turn)} ${S.seats[d.turn].bot ? 'is thinking' : 'to call'}…`;
+    text = d.turn !== my ? t(S.seats[d.turn].bot ? 'status.thinking' : 'status.toCall', { name: short(d.turn) })
+      : level ? t('status.level', { n: level }) : t('status.call');
   } else if (d.phase === 'play') {
     const dummy = Bridge.dummyOf(d);
     const lead = !d.trick.cards.length;
     if (myControl) {
       const fromDummy = d.turn === dummy;
-      text = `${lead ? (d.tricks.length ? 'Your lead' : 'Your opening lead') : 'Your turn'}${fromDummy ? ' from the dummy' : ''}.${pendingCard !== null ? ' Tap the card again to play it.' : ''}`;
-      if (d.contract.declarer === my && !d.tricks.length && !lead && d.trick.cards.length === 1) text += ' The dummy is down: you play its cards too.';
+      if (!lead) text = t(fromDummy ? 'status.turnDummy' : 'status.turn');
+      else if (!d.tricks.length) text = t('status.openingLead');
+      else text = t(fromDummy ? 'status.leadDummy' : 'status.lead');
+      if (pendingCard !== null) text += ` ${t('status.tapAgain')}`;
+      if (d.contract.declarer === my && !d.tricks.length && !lead && d.trick.cards.length === 1) text += ` ${t('status.dummyDown')}`;
     } else {
       const who = Bridge.controller(d);
-      text = who === my ? '' : `${short(d.turn === dummy ? who : d.turn)}${d.turn === dummy ? ' plays from the dummy' : ' to play'}…`;
+      text = who === my ? '' : d.turn === dummy ? t('status.playsDummy', { name: short(who) }) : t('status.toPlay', { name: short(d.turn) });
     }
-  } else if (d.result?.passedOut) text = 'Passed out: nobody bid.';
-  else text = 'The deal is over.';
+  } else if (d.result?.passedOut) text = t('status.passedOut');
+  else text = t('status.over');
   $('status').textContent = text;
   $('undo').hidden = !S.canUndo;
   $('hint').hidden = !S.learning || !myTurn();
@@ -594,27 +597,40 @@ function renderTakeback() {
   const tb = S.tb;
   const ask = tb && tb.need.includes(me()) && !tb.yes.includes(me());
   $('tb-offer').hidden = !ask;
-  if (ask) $('tb-text').textContent = `${nameOf(tb.from)} would like to take back their last ${S.deal.phase === 'auction' ? 'call' : 'card'} (which undoes yours too).`;
+  if (ask) $('tb-text').textContent = t(S.deal.phase === 'auction' ? 'tb.call' : 'tb.card', { name: nameOf(tb.from) });
 }
 $('tb-yes').addEventListener('click', () => send({ t: 'tb', yes: true }));
 $('tb-no').addEventListener('click', () => send({ t: 'tb', yes: false }));
 $('undo').addEventListener('click', () => send({ t: 'undo' }));
 $('coach-undo').addEventListener('click', () => send({ t: 'undo' }));
 
+/** A part of the score or a note on a deal, such as 'contract' or 'over:2', in words. */
+function partText(part) {
+  const [what, n] = part.split(':');
+  return what === 'over' ? tn('part.over', Number(n)) : t(`part.${what}`, { n });
+}
+function noteText(note) {
+  const [what, n] = note.split(':');
+  return t(`logNote.${what}`, { n });
+}
+
 function renderScores() {
   const m = S.match;
   if (!m) return;
   const us = side(me());
-  $('us-label').textContent = `We (${us === 0 ? 'N–S' : 'E–W'})`;
-  $('them-label').textContent = `They (${us === 0 ? 'E–W' : 'N–S'})`;
+  const ourSide = t(us === 0 ? 'sides.0' : 'sides.1');
+  const theirSide = t(us === 0 ? 'sides.1' : 'sides.0');
+  $('us-label').textContent = t('score.we', { side: ourSide });
+  $('them-label').textContent = t('score.they', { side: theirSide });
   $('total-us').textContent = m.totals[us];
   $('total-them').textContent = m.totals[1 - us];
-  $('score-note').textContent = m.scoring === 'rubber' ? '· rubber' : `· Chicago, deal ${(m.dealNo % 4) + 1} of 4`;
+  $('score-note').textContent = m.scoring === 'rubber' ? t('score.rubber') : t('score.chicago', { n: (m.dealNo % 4) + 1 });
   const rn = $('rubber-note');
   rn.hidden = m.scoring !== 'rubber';
   if (m.scoring === 'rubber') {
     const r = m.rubber;
-    rn.textContent = `Games: we ${r.games[us]}, they ${r.games[1 - us]} · towards game: ${r.below[us]}–${r.below[1 - us]}${r.rubbers ? ` · rubbers played: ${r.rubbers}` : ''}`;
+    rn.textContent = t('score.games', { we: r.games[us], they: r.games[1 - us], below: r.below[us], theirs: r.below[1 - us] });
+    if (r.rubbers) rn.textContent += ` · ${t('score.rubbers', { n: r.rubbers })}`;
   }
   const log = $('deal-log');
   log.replaceChildren(...m.log.map((line) => {
@@ -623,11 +639,12 @@ function renderScores() {
     li.className = mineScore > 0 ? 'us' : mineScore < 0 ? 'them' : '';
     li.innerHTML = '<span></span><span></span><b></b>';
     li.children[0].textContent = line.number;
-    if (!line.contract) li.children[1].textContent = 'Passed out';
+    if (!line.contract) li.children[1].textContent = t('passedOut');
     else {
       const c = line.contract;
       const diff = line.tricks - (c.level + 6);
-      li.children[1].textContent = `${Bridge.contractLabel(c)} ${'NESW'[c.declarer]} ${diff === 0 ? '=' : diff > 0 ? `+${diff}` : `−${-diff}`}${line.notes.filter((n) => n !== 'Passed out').length ? ` · ${line.notes.join(' · ')}` : ''}`;
+      const seat = t(`seatLetter.${c.declarer}`);
+      li.children[1].textContent = `${Bridge.contractLabel(c)} ${seat} ${diff === 0 ? '=' : diff > 0 ? `+${diff}` : `−${-diff}`}${line.notes.map((n) => ` · ${noteText(n)}`).join('')}`;
     }
     li.children[2].textContent = mineScore > 0 ? `+${mineScore}` : mineScore < 0 ? `−${-mineScore}` : '–';
     return li;
@@ -647,37 +664,39 @@ function renderResult(d) {
   let sub;
   const lines = [];
   if (d.result.passedOut) {
-    title = 'Passed out';
-    sub = 'Nobody opened the bidding, so there’s no score. On to the next deal.';
+    title = t('passedOut');
+    sub = t('result.passedOut');
   } else {
     const c = d.contract;
     const decl = side(c.declarer);
     const need = c.level + 6;
     const made = d.result.tricks;
-    const by = isMine(c.declarer) ? 'You' : isMine(partner(c.declarer)) ? 'Partner' : short(c.declarer);
     const ok = made >= need;
-    title = `${Bridge.contractLabel(c)} ${ok ? (made === need ? 'made' : `made with ${made - need} over`) : `down ${need - made}`}`;
-    sub = `${by} took ${made} trick${made === 1 ? '' : 's'} as declarer${decl === us ? '' : ' against you'}.`;
-    for (const [what, pts] of d.result.parts) lines.push([what, pts > 0 ? `+${pts}` : `${pts}`]);
+    const contract = Bridge.contractLabel(c);
+    title = !ok ? t('result.down', { contract, n: need - made }) : made === need ? t('result.made', { contract }) : t('result.over', { contract, n: made - need });
+    if (decl !== us) sub = tn('result.against', made, { name: short(c.declarer) });
+    else sub = isMine(c.declarer) ? tn('result.you', made) : tn('result.partner', made);
+    for (const [what, pts] of d.result.parts) lines.push([partText(what), pts > 0 ? `+${pts}` : `${pts}`]);
     const mine = line.score[us] - line.score[1 - us];
-    lines.push(['This deal for us', mine > 0 ? `+${mine}` : mine < 0 ? `−${-mine}` : '0']);
-    for (const note of line.notes) lines.push([note, '']);
+    lines.push([t('result.forUs'), mine > 0 ? `+${mine}` : mine < 0 ? `−${-mine}` : '0']);
+    for (const note of line.notes) lines.push([noteText(note), '']);
     panel.dataset.mood = mine > 0 ? 'win' : 'lose';
   }
   if (S.match.scoring === 'chicago' && Bridge.roundOver(S.match) && !d.result.passedOut) {
-    sub += ` That’s a round of four: we ${S.match.totals[us]}, they ${S.match.totals[1 - us]}.`;
+    sub += ` ${t('result.round', { we: S.match.totals[us], they: S.match.totals[1 - us] })}`;
   }
   $('result-title').textContent = title;
   $('result-sub').textContent = sub;
-  $('result-lines').replaceChildren(...lines.flatMap(([t, v]) => {
+  $('result-lines').replaceChildren(...lines.flatMap(([what, v]) => {
     const dt = document.createElement('dt');
-    dt.textContent = t;
+    dt.textContent = what;
     const dd = document.createElement('dd');
     dd.textContent = v;
     return [dt, dd];
   }));
   const waiting = [0, 1, 2, 3].filter((s) => S.seats[s].taken && !S.ready[s] && !isMine(s));
-  $('next').textContent = S.ready[me()] ? `Waiting for ${waiting.map(short).join(', ') || 'the deal'}…` : 'Next deal';
+  const names = waiting.map(short).join(', ');
+  $('next').textContent = !S.ready[me()] ? t('result.next') : names ? t('result.waiting', { names }) : t('result.waitingDeal');
   $('next').disabled = Boolean(S.ready[me()]);
   $('replay').hidden = !S.learning || !(host || S.seats.filter((s) => s.taken).length === 1);
 
@@ -762,13 +781,13 @@ $('hint').addEventListener('click', async () => {
   const a = advice;
   if (!a) return;
   if (a.pending) {
-    coach = { text: 'Thinking…', mood: '' };
+    coach = { text: t('coach.thinking'), mood: '' };
     render();
     await a.pending;
   }
   if (advice !== a) return;
-  const what = a.call ? callLabel(a.call) : Bridge.label(a.card);
-  coach = { text: `I’d ${a.call ? 'bid' : 'play'} ${what}. ${a.why}`, mood: '' };
+  const { why } = a;
+  coach = { text: a.call ? t('coach.wouldBid', { call: callLabel(a.call), why }) : t('coach.wouldPlay', { card: Bridge.label(a.card), why }), mood: '' };
   render();
 });
 
@@ -777,11 +796,11 @@ function judgeCall(call) {
   if (advice?.key !== turnKey(d)) advice = { key: turnKey(d), ...adviseCall(Bridge.remaining(d, me()), d.auction, d.dealer, d.vul) };
   const a = advice;
   if (a.call === call) {
-    coach = { text: `👍 ${callLabel(call)}: ${a.why}`, mood: 'good' };
+    coach = { text: t('coach.goodCall', { call: callLabel(call), why: a.why }), mood: 'good' };
   } else {
-    const yours = explainCall([...d.auction, call], d.dealer, d.vul, d.auction.length);
+    const meaning = explainCall([...d.auction, call], d.dealer, d.vul, d.auction.length);
     coach = {
-      text: `The system bid is ${callLabel(a.call)}: ${a.why} Your ${callLabel(call)} tells partner: ${yours}`,
+      text: t('coach.otherCall', { call: callLabel(a.call), why: a.why, yours: callLabel(call), meaning }),
       mood: 'warn', undo: true,
     };
   }
@@ -793,7 +812,7 @@ async function judgeCard(card) {
   let a = advice?.key === turnKey(d) ? advice : null;
   if (!a) { maybeAdvise(); a = advice; }
   if (a?.pending) {
-    coach = { text: 'Checking that card…', mood: '' };
+    coach = { text: t('coach.checking'), mood: '' };
     render();
     await a.pending;
   }
@@ -804,17 +823,19 @@ async function judgeCard(card) {
     const best = Math.max(...a.scores.values());
     const mine = a.scores.get(card) ?? best;
     const lost = best - mine;
-    if (lost < 0.2) coach = { text: `👍 ${Bridge.label(card)}. ${why}`, mood: 'good' };
+    if (lost < 0.2) coach = { text: t('coach.goodCard', { card: Bridge.label(card), why }), mood: 'good' };
     else {
+      const more = Number(lost.toFixed(1));
+      const tricks = num(more, { minimumFractionDigits: 1 });
       coach = {
-        text: `The ${Bridge.label(a.card)} would take about ${lost.toFixed(1)} more trick${lost.toFixed(1) === '1.0' ? '' : 's'} on average, across ${a.samples} ways the hidden cards could lie. ${a.why}`,
+        text: tn('coach.better', more, { card: Bridge.label(a.card), tricks, samples: a.samples, why: a.why }),
         mood: 'warn', undo: true,
       };
     }
   } else if (a.card === card || (Bridge.suitOf(a.card) === Bridge.suitOf(card) && Bridge.rankOf(a.card) < 8 && Bridge.rankOf(card) < 8 && d.tricks.length === 0 && false)) {
-    coach = { text: `👍 ${Bridge.label(card)}. ${a.why}`, mood: 'good' };
+    coach = { text: t('coach.goodCard', { card: Bridge.label(card), why: a.why }), mood: 'good' };
   } else {
-    coach = { text: `The textbook ${d.tricks.length || d.trick.cards.length ? 'card' : 'lead'} is the ${Bridge.label(a.card)}: ${a.why}`, mood: 'warn', undo: true };
+    coach = { text: t(d.tricks.length || d.trick.cards.length ? 'coach.textbookCard' : 'coach.textbookLead', { card: Bridge.label(a.card), why: a.why }), mood: 'warn', undo: true };
   }
   render();
 }
@@ -824,7 +845,7 @@ let chatVisible = true;
 new IntersectionObserver(([entry]) => { chatVisible = entry.isIntersecting; }).observe($('chat-log'));
 
 function addChat(msg) {
-  const text = String(msg.text ?? '');
+  const text = msg.note ? t(`note.${msg.note}`, { name: msg.name, seat: seatName(msg.seat ?? 0) }) : String(msg.text ?? '');
   if (!text.trim()) return;
   const log = $('chat-log');
   const item = document.createElement('li');
@@ -833,20 +854,20 @@ function addChat(msg) {
   if (!msg.note && !mine) {
     const who = document.createElement('span');
     who.className = 'who';
-    who.textContent = `${msg.name}${msg.seat !== null && msg.seat !== undefined ? ` (${SEATS[msg.seat]})` : ''}`;
+    who.textContent = msg.seat !== null && msg.seat !== undefined ? t('chat.who', { name: msg.name, seat: seatName(msg.seat) }) : msg.name;
     item.append(who);
   }
   if (mine) {
     const label = document.createElement('span');
     label.className = 'visually-hidden';
-    label.textContent = 'You: ';
+    label.textContent = t('p2p.chatYou');
     item.append(label);
   }
   item.append(text);
   log.append(item);
   log.scrollTop = log.scrollHeight;
   $('chat-empty').hidden = true;
-  if (!mine && !msg.note && !chatVisible) toast(`💬 ${msg.name}: ${text.length > 80 ? `${text.slice(0, 80)}…` : text}`);
+  if (!mine && !msg.note && !chatVisible) toast(t('toast.chat', { name: msg.name, text: text.length > 80 ? `${text.slice(0, 80)}…` : text }));
 }
 
 $('chat-form').addEventListener('submit', (event) => {
@@ -875,7 +896,7 @@ async function syncMedia() {
       });
     } catch {
       want.cam = want.mic = false;
-      toast('Couldn’t use your camera or microphone. Check this site’s permissions.');
+      toast(t('p2p.noCamera'));
     }
   }
   if (!mesh && localStream) {           // left the table while the browser was asking
@@ -920,17 +941,18 @@ function showRemote(list) {
     if (!tile) {
       tile = document.createElement('div');
       tile.className = 'tile';
-      tile.innerHTML = '<video autoplay playsinline></video><span class="tile-note">Audio only</span><span class="tile-name"></span>';
+      tile.innerHTML = '<video autoplay playsinline></video><span class="tile-note"></span><span class="tile-name"></span>';
       tile.querySelector('video').addEventListener('click', (event) => event.target.play().catch(() => {}));
       tiles.set(r.id, tile);
     }
+    tile.querySelector('.tile-note').textContent = t('p2p.audioOnly');
     if (box.children[k] !== tile) box.insertBefore(tile, box.children[k] ?? null);
     tile.dataset.kind = r.stream.getVideoTracks().length ? 'cam' : 'mic';
-    tile.querySelector('.tile-name').textContent = `${r.name || 'Player'} · ${SEATS[r.seat] ?? ''}`;
+    tile.querySelector('.tile-name').textContent = `${r.name || t('player')} · ${seatName(r.seat)}`;
     const video = tile.querySelector('video');
     if (video.srcObject !== r.stream) {
       video.srcObject = r.stream;
-      video.play().catch(() => toast('Tap a video to hear the others.'));
+      video.play().catch(() => toast(t('toast.tapVideo')));
     }
   });
   remoteCount = list.length;
@@ -979,7 +1001,7 @@ for (const dialog of document.querySelectorAll('dialog')) {
   for (const button of dialog.querySelectorAll('[data-close]')) button.addEventListener('click', () => closeDialog(dialog));
 }
 $('leave').addEventListener('toggle', () => {
-  $('leave-text').textContent = host && !solo ? 'The table closes for everyone.' : solo ? 'This game ends.' : 'The computer will take your seat.';
+  $('leave-text').textContent = solo ? t('leaveTable.solo') : t(host ? 'leaveTable.host' : 'leaveTable.guest');
 });
 
 if (!('closedBy' in HTMLDialogElement.prototype)) {
@@ -1004,7 +1026,7 @@ async function copy(button, command) {
   const tip = button.nextElementSibling;
   clearTimeout(copyTimers.get(button));
   tip.textContent = '';
-  let message = ok ? 'Copied' : 'Copy failed';
+  let message = t(ok ? 'p2p.copied' : 'p2p.copyFailed');
   if (message === lastCopyMessage) message += ' ';
   lastCopyMessage = message;
   requestAnimationFrame(() => { tip.textContent = message; });
@@ -1023,6 +1045,16 @@ if ('CommandEvent' in window) {
     if (command === 'show-modal') document.getElementById(button.getAttribute('commandfor'))?.showModal();
   });
 }
+
+// ── Language ─────────────────────────────────────────────────────────────────
+languagePicker($('lang'), () => {            // write again what the scripts wrote
+  for (const button of $('theme-list').children) button.lastChild.textContent = t(`theme.${button.dataset.theme}`);
+  explainScoring();
+  setLobby(lobby.state, lobby.error);
+  coach = advice = null;                     // its sentences are in the old language
+  render();
+  maybeAdvise();
+});
 
 // ── Boot ─────────────────────────────────────────────────────────────────────
 setLobby('idle');

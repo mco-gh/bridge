@@ -6,12 +6,15 @@
 // and ranks 0 (the two) to 12 (the ace). Seats are 0 North, 1 East, 2 South,
 // 3 West; partners are two apart. A strain is a suit or 4, no trumps.
 // A call is a string: '1C' … '7N', or 'P' (pass), 'X' (double), 'XX' (redouble).
+import { t } from './i18n.js';
 
 export const SUITS = ['♣', '♦', '♥', '♠'];
-export const SUIT_NAMES = ['clubs', 'diamonds', 'hearts', 'spades'];
-export const STRAINS = ['♣', '♦', '♥', '♠', 'NT'];
+export const suitName = (s) => t(`suit.${s}`);
+/** The singular, as in "a good six-card heart suit". */
+export const oneSuit = (s) => t(`oneSuit.${s}`);
+export const strainName = (strain) => (strain === 4 ? t('nt') : SUITS[strain]);
 export const STRAIN_LETTERS = 'CDHSN';
-export const SEATS = ['North', 'East', 'South', 'West'];
+export const seatName = (seat) => t(`seat.${seat}`);
 export const SEAT_LETTERS = 'NESW';
 export const RANKS = '23456789TJQKA';
 
@@ -24,8 +27,10 @@ export const isCard = (c) => Number.isInteger(c) && c >= 0 && c < 52;
 
 export const rankLabel = (c) => (rankOf(c) === 8 ? '10' : RANKS[rankOf(c)]);
 export const label = (c) => `${SUITS[suitOf(c)]}${rankLabel(c)}`;
-const RANK_NAMES = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'jack', 'queen', 'king', 'ace'];
-export const cardName = (c) => `${RANK_NAMES[rankOf(c)]} of ${SUIT_NAMES[suitOf(c)]}`;
+export function cardName(c) {
+  const rank = t(`rank.${rankOf(c)}`);
+  return t('card', { rank, suit: suitName(suitOf(c)) });
+}
 
 /** Sort a hand for display: spades, hearts, clubs, diamonds alternate colors; high to low. */
 const DISPLAY_SUITS = [3, 2, 0, 1];
@@ -48,16 +53,14 @@ export const isCall = (call) => call === 'P' || call === 'X' || call === 'XX' ||
 
 /** How a call looks on screen: 1♠, 3NT, Pass, Dbl, Rdbl. */
 export function callLabel(call) {
-  if (call === 'P') return 'Pass';
-  if (call === 'X') return 'Dbl';
-  if (call === 'XX') return 'Rdbl';
+  if (call === 'P' || call === 'X' || call === 'XX') return t(`call.${call}`);
   const b = parseBid(call);
-  return b ? `${b.level}${STRAINS[b.strain]}` : '';
+  return b ? `${b.level}${strainName(b.strain)}` : '';
 }
 
 export function contractLabel(contract) {
-  if (!contract) return 'Passed out';
-  return `${contract.level}${STRAINS[contract.strain]}${['', '×', '××'][contract.doubled]}`;
+  if (!contract) return t('passedOut');
+  return `${contract.level}${strainName(contract.strain)}${['', '×', '××'][contract.doubled]}`;
 }
 
 // ── Dealing ───────────────────────────────────────────────────────────────────
@@ -244,7 +247,8 @@ export function contractPoints({ level, strain, doubled }) {
 
 /**
  * Duplicate-style score for one deal from the declarer's point of view.
- * Returns { declarerScore, parts } where parts explain the score.
+ * Returns { declarerScore, parts } where parts explain the score: each is
+ * [code, points], and some codes carry a number, as in 'over:2'.
  */
 export function scoreDeal(contract, made, vul) {
   const { level, strain, doubled } = contract;
@@ -252,17 +256,17 @@ export function scoreDeal(contract, made, vul) {
   const parts = [];
   if (made >= need) {
     const below = contractPoints(contract);
-    parts.push(['Contract', below]);
+    parts.push(['contract', below]);
     const over = made - need;
     if (over) {
       const each = doubled ? (vul ? 200 : 100) * doubled : trickValue(strain === 4 ? 2 : strain);
-      parts.push([`${over} overtrick${over > 1 ? 's' : ''}`, over * each]);
+      parts.push([`over:${over}`, over * each]);
     }
-    if (below >= 100) parts.push(['Game bonus', vul ? 500 : 300]);
-    else parts.push(['Part-score bonus', 50]);
-    if (level === 6) parts.push(['Small slam', vul ? 750 : 500]);
-    if (level === 7) parts.push(['Grand slam', vul ? 1500 : 1000]);
-    if (doubled) parts.push([doubled === 2 ? 'Redoubled, made' : 'Doubled, made', 50 * doubled]);
+    if (below >= 100) parts.push(['game', vul ? 500 : 300]);
+    else parts.push(['score', 50]);
+    if (level === 6) parts.push(['small', vul ? 750 : 500]);
+    if (level === 7) parts.push(['grand', vul ? 1500 : 1000]);
+    if (doubled) parts.push([doubled === 2 ? 'redoubled' : 'doubled', 50 * doubled]);
     return { declarerScore: parts.reduce((s, [, p]) => s + p, 0), parts, below, over };
   }
   const down = need - made;
@@ -275,7 +279,7 @@ export function scoreDeal(contract, made, vul) {
     }
     pen *= doubled;
   }
-  parts.push([`Down ${down}`, -pen]);
+  parts.push([`down:${down}`, -pen]);
   return { declarerScore: -pen, parts, below: 0, over: -down };
 }
 
@@ -322,7 +326,7 @@ export function nextVul(match) {
 export function recordDeal(match, deal) {
   const line = { number: deal.number, dealer: deal.dealer, contract: deal.contract, tricks: deal.result.tricks ?? null, score: [0, 0], notes: [] };
   if (deal.result.passedOut) {
-    line.notes.push('Passed out');
+    line.notes.push('passed');
     match.log.push(line);
     // Chicago redeals with the same dealer; rubber bridge moves on.
     if (match.scoring === 'rubber') match.dealer = (match.dealer + 1) % 4;
@@ -339,18 +343,18 @@ export function recordDeal(match, deal) {
     if (r.below) {
       // Rubber: the contract counts towards game; the rest goes above the line.
       // Above the line: overtricks, slam and insult bonuses (no game or part-score bonus in rubber bridge).
-      const above = r.parts.filter(([what]) => !/^(Contract|Game bonus|Part-score bonus)$/.test(what))
+      const above = r.parts.filter(([what]) => !/^(contract|game|score)$/.test(what))
         .reduce((sum, [, p]) => sum + p, 0);
       line.score[decl] += r.below + above;
       ru.below[decl] += r.below;
       if (ru.below[decl] >= 100) {
         ru.games[decl]++;
         ru.below = [0, 0];
-        line.notes.push(`${decl === 0 ? 'North–South' : 'East–West'} win a game`);
+        line.notes.push(decl === 0 ? 'gameNS' : 'gameEW');
         if (ru.games[decl] === 2) {
           const bonus = ru.games[1 - decl] ? 500 : 700;
           line.score[decl] += bonus;
-          line.notes.push(`Rubber! +${bonus}`);
+          line.notes.push(`rubber:${bonus}`);
           ru.games = [0, 0];
           ru.rubbers++;
         }
@@ -361,7 +365,7 @@ export function recordDeal(match, deal) {
     const hon = honours(deal.hands, deal.contract.strain);
     if (hon) {
       line.score[side(hon.seat)] += hon.points;
-      line.notes.push(`Honours +${hon.points}`);
+      line.notes.push(`honours:${hon.points}`);
     }
   }
   match.totals[0] += line.score[0];

@@ -8,12 +8,14 @@
 // card that takes the most tricks on average. The same numbers tell the coach
 // how a card you chose compares with the best one.
 import {
-  SUITS, SUIT_NAMES, STRAINS, suitOf, rankOf, label, side, partner, remaining, legalCards,
+  SUITS, suitName, oneSuit, suitOf, rankOf, label, side, partner, remaining, legalCards,
   trickWinner, dummyOf, controller, dummyVisible, hcp, pbn,
 } from './bridge.js';
+import { t } from './i18n.js';
 import { analyseAuction } from './bidding.js';
 
-const nm = (s) => SUIT_NAMES[s];
+const nm = suitName;
+const one = oneSuit;
 
 // ── The solver, in a worker ───────────────────────────────────────────────────
 let worker = null;
@@ -162,7 +164,7 @@ export async function choosePlay(deal, { samples = null, random = Math.random } 
   const seat = deal.turn;
   const viewer = controller(deal, seat);
   const legal = legalCards(deal, seat);
-  if (legal.length === 1) return { card: legal[0], why: deal.trick.cards.length && remaining(deal, seat).length > 1 ? 'Your only card in the suit led.' : 'Your only card.', scores: null };
+  if (legal.length === 1) return { card: legal[0], why: deal.trick.cards.length && remaining(deal, seat).length > 1 ? t('card.onlySuit') : t('card.only'), scores: null };
   if (!deal.tricks.length && !deal.trick.cards.length) {
     const lead = openingLead(deal, seat);
     return { ...lead, scores: null };
@@ -292,24 +294,27 @@ function openingLead(deal, seat) {
   let why;
   if (cards.length === 1) {
     pick = cards[0];
-    why = nt ? `Lead your ${name}.` : `Lead your singleton ${label(pick)}: if partner can win a trick, they can give you a ruff.`;
+    why = nt ? t('lead.only', { suit: name }) : t('lead.singleton', { card: label(pick) });
   } else if (seq) {
     pick = cards[0];
-    why = `Top of a sequence: ${label(pick)} from ${cards.slice(0, seq).map(label).join('')}. It can’t cost a trick and tells partner what you hold.`;
+    why = t('lead.sequence', { card: label(pick), cards: cards.slice(0, seq).map(label).join('') });
   } else if (partnerSuits.includes(s)) {
     pick = cards.length === 2 || r[0] < 9 ? cards[0] : cards.at(-1);
-    why = `Lead partner’s suit, the ${name}: ${cards.length === 2 ? 'top from a doubleton' : r[0] < 9 ? 'top from small cards' : 'low from an honour'}.`;
+    why = cards.length === 2 ? t('lead.partnerTwo', { suit: name })
+      : r[0] < 9 ? t('lead.partnerSmall', { suit: name })
+      : t('lead.partnerLow', { suit: name });
   } else if (nt && cards.length >= 4) {
     pick = cards[3];
-    why = `Fourth best from your longest and strongest suit, the ${name}: against no trumps you hope to set up its long cards.`;
+    why = t('lead.fourth', { suit: name });
   } else if (cards.length === 2 || r[0] < 9) {
     pick = cards[0];
-    why = `Top of ${cards.length === 2 ? 'a doubleton' : 'nothing'}: the ${label(pick)}, a safe lead that gives nothing away.`;
+    why = cards.length === 2 ? t('lead.doubleton', { card: label(pick) })
+      : t('lead.nothing', { card: label(pick) });
   } else {
     pick = cards.length >= 4 ? cards[3] : cards.at(-1);
-    why = `Low from an honour in ${name}: the ${label(pick)}.`;
+    why = t('lead.low', { suit: name, card: label(pick) });
   }
-  if (!nt && s === trump) why = `A trump lead, the ${label(pick)}: nothing else looks safe, and it cuts down the declarer’s ruffs.`;
+  if (!nt && s === trump) why = t('lead.trump', { card: label(pick) });
   return { card: pick, why };
 }
 
@@ -325,35 +330,36 @@ export function explainPlay(deal, seat, card) {
   const played = new Set([...deal.tricks.flatMap((t) => t.cards), ...trick]);
   const higherOut = [...Array(13).keys()].map((r) => s * 13 + r).filter((c) => rankOf(c) > rankOf(card) && !played.has(c) && !hand.includes(c));
   if (!trick.length) {
-    if (s === trump && attacking) return `Lead a trump (${label(card)}): drawing the opponents’ trumps stops them ruffing your winners.`;
-    if (!higherOut.length) return `Cash a sure winner: the ${label(card)} is the highest ${one(s)} left.`;
+    if (s === trump && attacking) return t('card.drawTrumps', { card: label(card) });
+    if (!higherOut.length) return t('card.cash', { card: label(card), suit: one(s) });
     if (attacking) {
       const other = dummyOf(deal) === seat ? decl : dummyOf(deal);
       const theirs = remaining(deal, other).filter((c) => suitOf(c) === s);
-      if (theirs.some((c) => rankOf(c) >= 9 && rankOf(c) > rankOf(card))) return `Lead the ${label(card)} towards the honours in ${other === dummyOf(deal) ? 'the dummy' : 'your hand'}: the opponents have to play before you choose.`;
+      if (theirs.some((c) => rankOf(c) >= 9 && rankOf(c) > rankOf(card))) return other === dummyOf(deal)
+        ? t('card.toDummy', { card: label(card) })
+        : t('card.toHand', { card: label(card) });
     }
-    return `Lead the ${label(card)}.`;
+    return t('card.lead', { card: label(card) });
   }
   const led = suitOf(trick[0]);
   const winnerNow = trickWinner(trick, deal.trick.leader, trump);
   const wins = trickWinner([...trick, card], deal.trick.leader, trump) === seat;
   const lowest = hand.filter((c) => suitOf(c) === s).every((c) => rankOf(c) >= rankOf(card));
   if (s !== led) {
-    if (s === trump) return wins ? `Ruff: you have no ${nm(led)} left, so a trump wins the trick.` : `A trump, but it won’t win.`;
-    if (side(winnerNow) === side(seat)) return `Discard the ${label(card)}: your side is winning the trick anyway.`;
-    return `Discard the ${label(card)}: you can’t follow suit, so throw a card you won’t need.`;
+    if (s === trump) return wins ? t('card.ruff', { suit: nm(led) }) : t('card.trumpLoses');
+    if (side(winnerNow) === side(seat)) return t('card.discardWinning', { card: label(card) });
+    return t('card.discard', { card: label(card) });
   }
-  if (side(winnerNow) === side(seat) && lowest) return 'Your partner is winning the trick: play low.';
+  if (side(winnerNow) === side(seat) && lowest) return t('card.partnerWins');
   if (wins) {
     const cheaper = hand.filter((c) => suitOf(c) === s && rankOf(c) < rankOf(card) && trickWinner([...trick, c], deal.trick.leader, trump) === seat);
-    if (!cheaper.length) return trick.length === 3 ? `Win the trick as cheaply as possible: the ${label(card)}.` : `Win the trick with the ${label(card)}, the cheapest card that does it.`;
-    return `Win with the ${label(card)}.`;
+    if (!cheaper.length) return trick.length === 3 ? t('card.winCheap', { card: label(card) }) : t('card.winCheapest', { card: label(card) });
+    return t('card.win', { card: label(card) });
   }
-  if (trick.length === 1 && lowest) return 'Second hand low: let partner, who plays last, decide.';
-  if (trick.length === 2 && !lowest) return `Third hand high: the ${label(card)} forces out a higher card or wins.`;
-  if (lowest) return 'You can’t win this trick cheaply: play your lowest card.';
-  return `Play the ${label(card)}.`;
+  if (trick.length === 1 && lowest) return t('card.second');
+  if (trick.length === 2 && !lowest) return t('card.third', { card: label(card) });
+  if (lowest) return t('card.lowest');
+  return t('card.play', { card: label(card) });
 }
 
-const one = (s) => SUIT_NAMES[s].replace(/s$/, '');
-void SUITS; void STRAINS;
+void SUITS;

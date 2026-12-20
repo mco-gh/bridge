@@ -6,6 +6,11 @@ const CACHE = "bridge-v1";
 const PRECACHE = [
   "./",
   "./app.js",
+  "./i18n.js",
+  "./languages/en.js",
+  "./languages/fr.js",
+  "./languages/es.js",
+  "./languages/de.js",
   "./bidding.js",
   "./bridge.js",
   "./dd-worker.js",

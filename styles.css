@@ -717,7 +717,7 @@ body:has(#lobby[hidden]) .copyright { display: none; }
 }
 .seat-tag.vul::before { background: #e8304f; color: #fff; }
 .seat-tag.dealer .tag-name::after { content: " · D"; color: var(--sun); }
-.seat-tag.dummy .tag-name::after { content: " · dummy"; color: rgb(255 255 255 / .7); font-weight: 600; }
+.seat-tag.dummy .tag-name::after { content: " · " attr(data-dummy); color: rgb(255 255 255 / .7); font-weight: 600; }
 .seat-tag.turn.dealer .tag-name::after { color: #8a5a00; }
 .seat-tag.turn .tag-name { background: var(--sun); color: #2a1f47; box-shadow: 0 0 0 3px rgb(255 255 255 / .6), 0 0 18px rgb(255 210 63 / .7); }
 .tag-bubble {
@@ -752,7 +752,7 @@ body:has(#lobby[hidden]) .copyright { display: none; }
 }
 .auction td button:hover, .auction td button[aria-pressed="true"] { background: var(--surface-2); }
 .auction td button:disabled { cursor: default; background: none; }
-.auction .call-p { color: var(--ink-soft); font-weight: 600; }
+.auction .call-p { color: var(--ink-soft); font-weight: 600; font-size: .85em; letter-spacing: -.02em; }
 .auction .call-x { color: var(--coral); }
 .auction .next { color: var(--ink-soft); font-weight: 600; }
 .auction.small { font-size: .9rem; }
@@ -824,3 +824,11 @@ body[data-solo="yes"] :is(.chat, .videos, .media-row) { display: none; }
 .card.mini .face { font-size: calc(var(--cw) * var(--s, 1) * var(--k) * .36); }
 .card.mini :is(.pip, .court, .idx.flip) { display: none; }
 .card.mini .idx { inset-block-start: 4%; inset-inline-start: 4%; inline-size: 1.25em; }
+
+/* ---- Language ---- */
+/* Set by index.html until i18n.js has put the page into the reader's language. If it never
+   does, show the English after all. */
+.translating body { visibility: hidden; animation: reveal 0s 2s forwards; }
+@keyframes reveal { to { visibility: visible; } }
+.lang-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-weight: 700; }
+.lang-row select { min-block-size: 44px; padding: 0 0.7rem; border: 1px solid light-dark(#8b8798, #7b7690); border-radius: 12px; background: light-dark(#fff, #25222f); color: light-dark(#222, #f3f1f8); font: inherit; font-weight: 500; }

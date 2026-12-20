@@ -5,11 +5,12 @@
 //
 // Messages from players:  sit, call, play, undo, tb (answer a take-back request), ready, chat
 // Messages to players:    state (the whole picture for one seat), chat, kicked
+// The table's own chat notes are codes, so each player reads them in their own language.
 import * as Bridge from './bridge.js';
 import { choose as chooseCall } from './bidding.js';
 import { choosePlay, visibleSeats } from './play.js';
+import { t } from './i18n.js';
 
-const BOT_NAMES = ['North', 'East', 'South', 'West'];
 const SEAT_ORDER = (home) => [home, (home + 2) % 4, (home + 1) % 4, (home + 3) % 4];
 
 export class Table {
@@ -42,7 +43,7 @@ export class Table {
   // ── People ──────────────────────────────────────────────────────────────────
   /** Seat a newcomer (or welcome someone back). Returns false if the table is full. */
   join(id, name, prefer = null) {
-    name = String(name ?? '').trim().slice(0, 24) || 'Player';
+    name = String(name ?? '').trim().slice(0, 24) || t('player');
     const known = this.people.get(id);
     if (known) {
       known.name = name;
@@ -61,7 +62,7 @@ export class Table {
     this.people.set(id, { name, seat: free, here: true });
     if (prefer !== null && this.hostSeat === undefined) this.hostSeat = free;
     this.update();
-    if (id !== this.hostId) this.chatNote(`${name} joined as ${Bridge.SEATS[free]}.`);
+    if (id !== this.hostId) this.chatNote('joined', { name, seat: free });
     return true;
   }
 
@@ -74,7 +75,7 @@ export class Table {
     if (s === null || this.seats[s].id !== id) return;
     if (this.started) {
       Object.assign(this.seats[s], { id: null, bot: true, away: id });
-      this.chatNote(`${p.name} left. The computer plays ${Bridge.SEATS[s]} until they’re back.`);
+      this.chatNote('left', { name: p.name, seat: s });
     } else {
       Object.assign(this.seats[s], { id: null, name: '', bot: false, away: null });
       p.seat = null;
@@ -124,7 +125,7 @@ export class Table {
     this.deal = Bridge.newDeal({ number: d.number, dealer: d.dealer, vul: d.vul, hands: d.hands });
     this.history = [];
     this.ready = [false, false, false, false];
-    this.chatNote('Replaying the same deal.');
+    this.chatNote('replay');
     this.update();
   }
 
@@ -142,7 +143,7 @@ export class Table {
       case 'chat': {
         const text = String(msg.text ?? '').trim().slice(0, 500);
         if (!text) return;
-        const name = this.people.get(id)?.name ?? 'Player';
+        const name = this.people.get(id)?.name ?? t('player');
         for (const pid of this.listeners()) this.send(pid, { t: 'chat', from: id, seat, name, text });
         return;
       }
@@ -222,7 +223,7 @@ export class Table {
     if (!tb || !tb.need.includes(seat)) return;
     if (!yes) {
       this.tb = null;
-      this.chatNote(`${this.seats[seat].name} declined the take-back.`);
+      this.chatNote('declined', { name: this.seats[seat].name });
       return this.update();
     }
     if (!tb.yes.includes(seat)) tb.yes.push(seat);
@@ -243,8 +244,8 @@ export class Table {
   }
 
   // ── Telling everyone ────────────────────────────────────────────────────────
-  chatNote(text) {
-    for (const pid of this.listeners()) this.send(pid, { t: 'chat', note: true, text });
+  chatNote(note, { name, seat } = {}) {
+    for (const pid of this.listeners()) this.send(pid, { t: 'chat', note, name, seat });
   }
 
   update(tookBack = false) {
@@ -272,7 +273,7 @@ export class Table {
       scoring: this.scoring,
       started: this.started,
       host: this.hostSeat ?? 2,
-      seats: this.seats.map((s, k) => ({ name: s.bot ? `${BOT_NAMES[k]} (computer)` : s.name, bot: s.bot, taken: Boolean(s.id) })),
+      seats: this.seats.map((s) => ({ name: s.bot ? '' : s.name, bot: s.bot, taken: Boolean(s.id) })),
       match: this.match && { scoring: this.match.scoring, totals: this.match.totals, log: this.match.log, dealNo: this.match.dealNo, rubber: this.match.rubber },
       deal,
       ready: this.ready,

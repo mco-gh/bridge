@@ -3,8 +3,9 @@
 // trick, and from the trick to its winner, is just a change of position that
 // CSS animates. You always sit at the bottom; partner sits opposite.
 import {
-  SUITS, SEATS, suitOf, rankOf, rankLabel, cardName, label, remaining, dummyOf, side,
+  SUITS, seatName, suitOf, rankOf, rankLabel, cardName, label, remaining, dummyOf, side,
 } from './bridge.js';
+import { t } from './i18n.js';
 
 const W = 1000;
 const MODES = {
@@ -128,19 +129,19 @@ export class Table {
     }
 
     // The trick on the table (or the one just finished).
-    const t = deal.trick?.cards.length ? deal.trick : lastTrick;
-    if (t && !done) {
+    const trick = deal.trick?.cards.length ? deal.trick : lastTrick;
+    if (trick && !done) {
       const ts = m.trick;
       const cw = m.CW * ts.s;
       const ch = m.CH * ts.s;
-      t.cards.forEach((c, k) => {
-        const who = (t.leader + k) % 4;
+      trick.cards.forEach((c, k) => {
+        const who = (trick.leader + k) % 4;
         const p = pos(who);
         const x = W / 2 - cw / 2 + (p === 1 ? -cw / 2 - ts.dx : p === 3 ? cw / 2 + ts.dx : 0);
         const y = m.cy - ch / 2 + (p === 0 ? ch / 2 + ts.dy : p === 2 ? -ch / 2 - ts.dy : 0);
         // A card from a hand we couldn't see starts from that hand.
         const from = deal.hands[who] ? null : this.anchor(p);
-        place.set(c, { x, y, s: ts.s, r: ((c * 37) % 7) - 3, z: 500 + k, up: true, from, at: 'trick', label: `${SEATS[who]} played the ${cardName(c)}` });
+        place.set(c, { x, y, s: ts.s, r: ((c * 37) % 7) - 3, z: 500 + k, up: true, from, at: 'trick', label: t('card.played', { seat: seatName(who), card: cardName(c) }) });
       });
     }
     // Finished tricks drift to their winner and fade away.
@@ -207,7 +208,7 @@ export class Table {
         place.set(c, {
           x, y: y + arc * off * off * (this.mode === 'tall' ? 0.6 : 0.8), r: arc * off * (this.mode === 'tall' ? 1 : 1.2), s: spec.s, z: 300 + i, up: true, can,
           cls: `${mine ? 'mine' : ''}${view.dim && !can && view.playable?.size ? ' dim' : ''}`,
-          label: `${cardName(c)}${can ? '. Play it.' : ''}`,
+          label: can ? t('card.canPlay', { card: cardName(c) }) : cardName(c),
         });
         x += step;
         i++;
@@ -244,7 +245,7 @@ export class Table {
         place.set(c, {
           x: x0 + k * step, y: y0 + r * sp.row, s: sp.faceS, z: 300 + r * 20 + k, up: true, can,
           cls: `mini${view.dim && !can && view.playable?.size ? ' dim' : ''}`,
-          label: `${cardName(c)}${can ? '. Play it.' : ''}`,
+          label: can ? t('card.canPlay', { card: cardName(c) }) : cardName(c),
         });
       });
     });
@@ -280,9 +281,10 @@ export class Table {
     for (const tag of this.tags) {
       const p = Number(tag.dataset.pos);
       const seat = (me + p) % 4;
-      const name = view.names?.[seat] ?? SEATS[seat];
+      const name = view.names?.[seat] ?? seatName(seat);
       tag.querySelector('.tag-name').textContent = `${name}`;
-      tag.dataset.compass = 'NESW'[seat];
+      tag.querySelector('.tag-name').dataset.dummy = t('dummy');
+      tag.dataset.compass = t(`seatLetter.${seat}`);
       tag.classList.toggle('turn', view.turn === seat);
       tag.classList.toggle('vul', Boolean(deal?.vul?.[side(seat)]));
       tag.classList.toggle('dealer', deal?.dealer === seat);

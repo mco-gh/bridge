@@ -4,10 +4,14 @@
   <meta charset="utf-8">
   <link rel="canonical" href="https://mco.dev/bridge/">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Bridge — contract bridge with friends, anywhere</title>
+  <title data-i18n="title">Bridge — contract bridge with friends, anywhere</title>
   <meta name="description" content="Play contract bridge with friends, or with the computer in any seat you can’t fill. No sign-up, peer to peer, with chat and a learning mode that coaches your bidding and play.">
   <meta name="color-scheme" content="light">
   <script>try { const s = localStorage.getItem('bridge-scheme'); if (s === 'dark' || s === 'light dark') document.querySelector('meta[name="color-scheme"]').content = s; } catch {}</script>
+  <script>
+    // In another language, keep the English text out of sight until i18n.js has replaced it.
+    try { if (!/^"?en/i.test(new URLSearchParams(location.search).get('lang') ?? localStorage.getItem('bridge:lang') ?? navigator.language)) document.documentElement.classList.add('translating'); } catch {}
+  </script>
   <meta name="theme-color" content="#fff4e4" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#17122b" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
@@ -31,18 +35,18 @@
           <text class="logo-suit red" x="12" y="33" text-anchor="middle">♦</text>
           <text class="logo-suit dark" x="28" y="33" text-anchor="middle">♣</text>
         </svg>
-        <span>Bridge</span>
+        <span translate="no">Bridge</span>
       </a>
-      <p class="credit">Made with ❤️ by <a href="https://mco.dev/">Marc</a><span class="credit-links"><a class="apps-link" href="https://mco.dev/apps/"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>All apps</a><a class="apps-link" href="https://mco.dev/privacy/#bridge" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l7 2.6v5.4c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6.1z"/></svg>Privacy</a></span></p>
+      <p class="credit"><span data-i18n-link="credit">Made with ❤️ by <a href="https://mco.dev/about" translate="no">Marc</a></span><span class="credit-links"><a class="apps-link" href="https://mco.dev/apps/"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span data-i18n="nav.apps">All apps</span></a><a class="apps-link" href="https://mco.dev/privacy/#bridge" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l7 2.6v5.4c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6.1z"/></svg><span data-i18n="nav.privacy">Privacy</span></a></span></p>
     </div>
     <div class="top-actions">
-      <button class="icon-btn" type="button" command="show-modal" commandfor="info" aria-label="About Bridge">
+      <button data-i18n-label="about.open" class="icon-btn" type="button" command="show-modal" commandfor="info" aria-label="About Bridge">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.500v.010"/></svg>
       </button>
-      <a class="icon-btn" href="https://github.com/mco-gh/bridge" target="_blank" rel="noopener" aria-label="Source code on GitHub" title="Source code on GitHub">
+      <a data-i18n-label="nav.source" data-i18n-title="nav.source" class="icon-btn" href="https://github.com/mco-gh/bridge" target="_blank" rel="noopener" aria-label="Source code on GitHub" title="Source code on GitHub">
         <svg viewBox="0 0 24 24" aria-hidden="true" class="gh"><path d="M12 2.5a9.5 9.5 0 0 0-3 18.52c.48.09.65-.2.65-.46v-1.6c-2.64.57-3.2-1.27-3.2-1.27-.43-1.1-1.06-1.4-1.06-1.4-.86-.59.07-.58.07-.58.95.07 1.45.98 1.45.98.85 1.45 2.22 1.03 2.76.79.09-.62.33-1.03.6-1.27-2.11-.24-4.33-1.05-4.33-4.7 0-1.04.37-1.89.98-2.55-.1-.24-.42-1.21.09-2.52 0 0 .8-.26 2.61.97a9.1 9.1 0 0 1 4.76 0c1.81-1.23 2.6-.97 2.6-.97.52 1.31.2 2.28.1 2.52.61.66.98 1.51.98 2.55 0 3.66-2.23 4.46-4.35 4.7.34.29.65.87.65 1.76v2.6c0 .26.17.56.66.46A9.5 9.5 0 0 0 12 2.5z"/></svg>
       </a>
-      <button class="icon-btn" type="button" command="show-modal" commandfor="settings" aria-label="Settings">
+      <button data-i18n-label="settings" class="icon-btn" type="button" command="show-modal" commandfor="settings" aria-label="Settings">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4.500v5M6 14.500v5"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
       </button>
     </div>
@@ -51,62 +55,62 @@
   <!-- ───────────── Lobby ───────────── -->
   <main id="lobby" class="lobby">
     <section class="pitch">
-      <h1>Bridge with friends, <em>anywhere</em>.</h1>
-      <p class="sub">Four seats and no sign-up. Fill the table with friends, and the computer plays any seat you can’t fill. Learning mode coaches every bid and card.</p>
+      <h1 data-i18n-html="hero">Bridge with friends, <em>anywhere</em>.</h1>
+      <p data-i18n="intro" class="sub">Four seats and no sign-up. Fill the table with friends, and the computer plays any seat you can’t fill. Learning mode coaches every bid and card.</p>
       <div class="preview-wrap"><div id="preview" aria-hidden="true"></div></div>
     </section>
 
     <section class="card-panel" aria-labelledby="card-title">
-      <h2 id="card-title" class="visually-hidden">Play</h2>
+      <h2 data-i18n="card.title" id="card-title" class="visually-hidden">Play</h2>
 
       <div id="setup" class="stack">
         <label class="name-row">
-          <span>Your name</span>
-          <input id="my-name" type="text" maxlength="24" autocomplete="nickname" placeholder="Your name" enterkeyhint="done">
+          <span data-i18n="name">Your name</span>
+          <input data-i18n-placeholder="name" id="my-name" type="text" maxlength="24" autocomplete="nickname" placeholder="Your name" enterkeyhint="done">
         </label>
 
         <fieldset class="scoring-pick">
-          <legend>Scoring</legend>
-          <div class="segmented two"><label><input type="radio" name="scoring" value="chicago" checked><span>Chicago</span></label><label><input type="radio" name="scoring" value="rubber"><span>Rubber</span></label></div>
-          <p class="help" id="scoring-help">Four deals a round, each scored on its own, with vulnerability rotating.</p>
+          <legend data-i18n="scoring">Scoring</legend>
+          <div class="segmented two"><label><input type="radio" name="scoring" value="chicago" checked><span data-i18n="scoring.chicago">Chicago</span></label><label><input type="radio" name="scoring" value="rubber"><span data-i18n="scoring.rubber">Rubber</span></label></div>
+          <p data-i18n="scoring.chicagoHelp" class="help" id="scoring-help">Four deals a round, each scored on its own, with vulnerability rotating.</p>
         </fieldset>
 
         <label class="learn-pick">
           <input type="checkbox" id="learn-toggle" role="switch">
-          <span class="learn-label"><strong><span aria-hidden="true">📘</span> Learning mode</strong><small>A coach comments on every bid and card, gives hints, and lets you take things back. Applies to the whole table.</small></span>
+          <span class="learn-label"><strong data-i18n-html="learn"><span aria-hidden="true">📘</span> Learning mode</strong><small data-i18n="learn.note">A coach comments on every bid and card, gives hints, and lets you take things back. Applies to the whole table.</small></span>
         </label>
 
-        <button class="btn primary big" type="button" id="solo-btn"><span aria-hidden="true">🤖</span> Play with the computer</button>
-        <p class="or"><span>or invite friends</span></p>
-        <button class="btn big" type="button" id="host-btn"><span aria-hidden="true">🃏</span> Start a table</button>
+        <button data-i18n-html="solo" class="btn primary big" type="button" id="solo-btn"><span aria-hidden="true">🤖</span> Play with the computer</button>
+        <p class="or"><span data-i18n="orInvite">or invite friends</span></p>
+        <button data-i18n-html="start" class="btn big" type="button" id="host-btn"><span aria-hidden="true">🃏</span> Start a table</button>
 
-        <p class="or"><span>or join one</span></p>
+        <p class="or"><span data-i18n="orJoin">or join one</span></p>
         <form id="join-form" class="join-row">
-          <label class="visually-hidden" for="join-code">Table code</label>
-          <input id="join-code" name="code" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" placeholder="abc-def" required>
-          <button class="btn" type="submit">Join</button>
+          <label data-i18n="code" class="visually-hidden" for="join-code">Table code</label>
+          <input data-i18n-placeholder="p2p.codeHint" id="join-code" name="code" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" placeholder="abc-def" required>
+          <button data-i18n="p2p.join" class="btn" type="submit">Join</button>
         </form>
       </div>
 
       <!-- Waiting room: host and guests -->
       <div id="room" class="stack" hidden>
         <div id="room-invite" class="stack">
-          <h3>Send this code to your friends</h3>
+          <h3 data-i18n="sendCode">Send this code to your friends</h3>
           <output id="code-text" class="code"></output>
           <div class="share-row">
             <span class="copy">
-              <button class="btn small" type="button" command="--copy" commandfor="code-text">Copy code</button>
+              <button data-i18n="p2p.copyCode" class="btn small" type="button" command="--copy" commandfor="code-text">Copy code</button>
               <span class="tip" role="status"></span>
             </span>
             <span class="copy">
-              <button class="btn small ghost" type="button" command="--copy-link" commandfor="code-text">Copy link</button>
+              <button data-i18n="p2p.copyLink" class="btn small ghost" type="button" command="--copy-link" commandfor="code-text">Copy link</button>
               <span class="tip" role="status"></span>
             </span>
-            <button class="btn small ghost" type="button" id="share-btn" hidden>Share…</button>
+            <button data-i18n="p2p.share" class="btn small ghost" type="button" id="share-btn" hidden>Share…</button>
           </div>
         </div>
-        <p class="help" id="room-help">Tap an empty seat to move there. The computer plays any seat still empty when the cards are dealt.</p>
-        <div class="mini-table" id="mini-table" role="group" aria-label="Seats">
+        <p data-i18n="room.help" class="help" id="room-help">Tap an empty seat to move there. The computer plays any seat still empty when the cards are dealt.</p>
+        <div data-i18n-label="room.seats" class="mini-table" id="mini-table" role="group" aria-label="Seats">
           <button type="button" class="mini-seat" data-seat="0"></button>
           <button type="button" class="mini-seat" data-seat="3"></button>
           <div class="mini-felt" aria-hidden="true">♠ ♥<br>♦ ♣</div>
@@ -114,24 +118,24 @@
           <button type="button" class="mini-seat" data-seat="2"></button>
         </div>
         <p class="room-note" id="room-note"></p>
-        <button class="btn primary big" type="button" id="deal-btn">Deal</button>
-        <p class="waiting" id="room-waiting" hidden><span class="pulse" aria-hidden="true"></span>Waiting for the host to deal…</p>
-        <button class="btn ghost" type="button" id="room-leave">Leave</button>
+        <button data-i18n="room.deal" class="btn primary big" type="button" id="deal-btn">Deal</button>
+        <p data-i18n-html="room.waiting" class="waiting" id="room-waiting" hidden><span class="pulse" aria-hidden="true"></span>Waiting for the host to deal…</p>
+        <button data-i18n="room.leave" class="btn ghost" type="button" id="room-leave">Leave</button>
       </div>
 
-      <p class="waiting" id="joining" hidden><span class="pulse" aria-hidden="true"></span><span>Joining the table…</span></p>
+      <p class="waiting" id="joining" hidden><span class="pulse" aria-hidden="true"></span><span data-i18n="joining">Joining the table…</span></p>
       <p class="error" id="lobby-error" role="alert" hidden></p>
-      <p class="privacy">Cards, chat and video go straight between your browsers. Nothing is stored anywhere.</p>
+      <p data-i18n="direct" class="privacy">Cards, chat and video go straight between your browsers. Nothing is stored anywhere.</p>
     </section>
   </main>
 
   <!-- ───────────── Game ───────────── -->
   <main id="game" class="game" hidden>
-    <section class="play" aria-label="Card table">
+    <section data-i18n-label="table" class="play" aria-label="Card table">
       <div class="table-wrap">
         <div id="table"></div>
         <div class="auction-box" id="auction-box" hidden>
-          <table class="auction" id="auction-table" aria-label="The auction"><thead><tr></tr></thead><tbody></tbody></table>
+          <table data-i18n-label="auction.label" class="auction" id="auction-table" aria-label="The auction"><thead><tr></tr></thead><tbody></tbody></table>
         </div>
         <div class="confetti" id="confetti" aria-hidden="true"></div>
         <div class="result" id="result" hidden>
@@ -139,12 +143,12 @@
           <p class="result-sub" id="result-sub"></p>
           <dl class="result-lines" id="result-lines"></dl>
           <div class="result-actions">
-            <button class="btn small ghost" type="button" id="hide-result">See the hands</button>
-            <button class="btn small ghost" type="button" id="replay" hidden>Replay this deal</button>
-            <button class="btn primary" type="button" id="next">Next deal</button>
+            <button data-i18n="result.hide" class="btn small ghost" type="button" id="hide-result">See the hands</button>
+            <button data-i18n="result.replay" class="btn small ghost" type="button" id="replay" hidden>Replay this deal</button>
+            <button data-i18n="result.next" class="btn primary" type="button" id="next">Next deal</button>
           </div>
         </div>
-        <button class="btn small show-result" type="button" id="show-result" hidden>Show result</button>
+        <button data-i18n="p2p.showResult" class="btn small show-result" type="button" id="show-result" hidden>Show result</button>
       </div>
 
       <div class="seat-panel" id="seat-panel">
@@ -152,166 +156,170 @@
           <div class="contract-box" id="contract-box" hidden></div>
           <p class="status" id="status" role="status"></p>
           <div class="actions">
-            <button class="btn small ghost" type="button" id="hint" hidden><span aria-hidden="true">💡</span> Hint</button>
-            <button class="btn small ghost" type="button" id="undo" hidden><span aria-hidden="true">↶</span> Take back</button>
+            <button data-i18n-html="hint" class="btn small ghost" type="button" id="hint" hidden><span aria-hidden="true">💡</span> Hint</button>
+            <button data-i18n-html="undo" class="btn small ghost" type="button" id="undo" hidden><span aria-hidden="true">↶</span> Take back</button>
           </div>
         </div>
         <div class="bid-box" id="bid-box" hidden>
-          <div class="levels" id="levels" role="group" aria-label="Level"></div>
-          <div class="strains" id="strains" role="group" aria-label="Suit"></div>
+          <div data-i18n-label="bidBox.level" class="levels" id="levels" role="group" aria-label="Level"></div>
+          <div data-i18n-label="bidBox.suit" class="strains" id="strains" role="group" aria-label="Suit"></div>
           <div class="specials">
-            <button class="btn call pass" type="button" data-call="P">Pass</button>
-            <button class="btn call dbl" type="button" data-call="X">Dbl</button>
-            <button class="btn call rdbl" type="button" data-call="XX">Rdbl</button>
+            <button data-i18n="call.P" class="btn call pass" type="button" data-call="P">Pass</button>
+            <button data-i18n="call.X" class="btn call dbl" type="button" data-call="X">Dbl</button>
+            <button data-i18n="call.XX" class="btn call rdbl" type="button" data-call="XX">Rdbl</button>
           </div>
         </div>
         <div class="coach" id="coach" hidden>
           <span class="coach-icon" aria-hidden="true">📘</span>
           <p class="coach-text" id="coach-text" aria-live="polite"></p>
-          <button class="btn small" type="button" id="coach-undo" hidden>Take it back</button>
+          <button data-i18n="coach.undo" class="btn small" type="button" id="coach-undo" hidden>Take it back</button>
         </div>
         <div class="offer" id="tb-offer" role="alert" hidden>
           <span id="tb-text"></span>
-          <button class="btn small primary" type="button" id="tb-yes">Allow</button>
-          <button class="btn small ghost" type="button" id="tb-no">Decline</button>
+          <button data-i18n="tb.yes" class="btn small primary" type="button" id="tb-yes">Allow</button>
+          <button data-i18n="tb.no" class="btn small ghost" type="button" id="tb-no">Decline</button>
         </div>
       </div>
     </section>
 
-    <aside class="side" aria-label="Score, auction, video and chat">
+    <aside data-i18n-label="side" class="side" aria-label="Score, auction, video and chat">
       <div class="scores">
-        <h2 class="side-title">Score <span id="score-note"></span></h2>
+        <h2 class="side-title"><span data-i18n="score">Score</span> <span id="score-note"></span></h2>
         <div class="tally">
-          <div class="pair us"><span id="us-label">We</span><b id="total-us">0</b></div>
-          <div class="pair them"><span id="them-label">They</span><b id="total-them">0</b></div>
+          <div class="pair us"><span data-i18n="we" id="us-label">We</span><b id="total-us">0</b></div>
+          <div class="pair them"><span data-i18n="they" id="them-label">They</span><b id="total-them">0</b></div>
         </div>
         <p class="rubber-note" id="rubber-note" hidden></p>
-        <ol class="deal-log" id="deal-log" aria-label="Deals so far"></ol>
+        <ol data-i18n-label="log" class="deal-log" id="deal-log" aria-label="Deals so far"></ol>
       </div>
 
       <div class="side-auction" id="side-auction" hidden>
-        <h2 class="side-title">Auction</h2>
+        <h2 data-i18n="auction" class="side-title">Auction</h2>
         <table class="auction small" id="side-auction-table"><thead><tr></tr></thead><tbody></tbody></table>
         <p class="help" id="meaning-note"></p>
       </div>
 
       <div class="videos" id="videos" data-count="0" data-me="off">
         <div class="tiles" id="tiles"></div>
-        <div class="tile me"><video id="video-me" autoplay muted playsinline></video><span class="tile-name">You</span></div>
+        <div class="tile me"><video id="video-me" autoplay muted playsinline></video><span data-i18n="p2p.you" class="tile-name">You</span></div>
       </div>
-      <div class="media-row" role="toolbar" aria-label="Camera and microphone">
+      <div data-i18n-label="p2p.media" class="media-row" role="toolbar" aria-label="Camera and microphone">
         <button class="btn small ghost toggle" type="button" id="btn-cam" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM17 10.500l4-2.500v8l-4-2.500"/></svg>
-          Camera
+          <span data-i18n="p2p.camera">Camera</span>
         </button>
         <button class="btn small ghost toggle" type="button" id="btn-mic" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>
-          Mic
+          <span data-i18n="p2p.mic">Mic</span>
         </button>
       </div>
 
       <div class="chat" id="chat">
-        <h2 class="side-title">Chat</h2>
-        <ol class="chat-log" id="chat-log" role="log" aria-label="Chat messages" tabindex="0"></ol>
-        <p class="chat-empty" id="chat-empty">Say hi 👋</p>
+        <h2 data-i18n="p2p.chat" class="side-title">Chat</h2>
+        <ol data-i18n-label="p2p.messages" class="chat-log" id="chat-log" role="log" aria-label="Chat messages" tabindex="0"></ol>
+        <p data-i18n="p2p.sayHi" class="chat-empty" id="chat-empty">Say hi 👋</p>
         <form class="chat-form" id="chat-form">
-          <label class="visually-hidden" for="chat-input">Message</label>
-          <input id="chat-input" type="text" maxlength="500" autocomplete="off" placeholder="Type a message" enterkeyhint="send">
-          <button class="btn small primary" type="submit">Send</button>
+          <label data-i18n="p2p.message" class="visually-hidden" for="chat-input">Message</label>
+          <input data-i18n-placeholder="p2p.typeMessage" id="chat-input" type="text" maxlength="500" autocomplete="off" placeholder="Type a message" enterkeyhint="send">
+          <button data-i18n="p2p.send" class="btn small primary" type="submit">Send</button>
         </form>
       </div>
 
-      <button class="btn small ghost danger-text" type="button" command="show-modal" commandfor="leave">Leave the table</button>
+      <button data-i18n="leave" class="btn small ghost danger-text" type="button" command="show-modal" commandfor="leave">Leave the table</button>
     </aside>
   </main>
 
-  <footer class="copyright">© 2026 Marc Cohen</footer>
+  <footer class="copyright" translate="no">© 2026 Marc Cohen</footer>
 
   <!-- ───────────── Settings ───────────── -->
   <dialog id="settings" class="sheet" aria-labelledby="settings-title" closedby="any">
-    <h2 id="settings-title">Settings</h2>
+    <h2 data-i18n="settings" id="settings-title">Settings</h2>
 
+    <div class="lang-row">
+      <label for="lang" data-i18n="language">Language</label>
+      <select id="lang"></select>
+    </div>
     <fieldset class="scheme-pick">
-      <legend>Appearance</legend>
-      <div class="segmented"><label><input type="radio" name="scheme" value="light dark"><span>System</span></label><label><input type="radio" name="scheme" value="light"><span>Light</span></label><label><input type="radio" name="scheme" value="dark"><span>Dark</span></label></div>
+      <legend data-i18n="scheme">Appearance</legend>
+      <div class="segmented"><label><input type="radio" name="scheme" value="light dark"><span data-i18n="scheme.system">System</span></label><label><input type="radio" name="scheme" value="light"><span data-i18n="scheme.light">Light</span></label><label><input type="radio" name="scheme" value="dark"><span data-i18n="scheme.dark">Dark</span></label></div>
     </fieldset>
 
     <fieldset class="themes">
-      <legend>Themes</legend>
+      <legend data-i18n="p2p.themes">Themes</legend>
       <div class="theme-list" id="theme-list"></div>
     </fieldset>
 
     <fieldset class="colors">
-      <legend>Your own colors</legend>
-      <label><input type="color" data-color="felt"><span>Table</span></label>
-      <label><input type="color" data-color="rail"><span>Table edge</span></label>
-      <label><input type="color" data-color="backA"><span>Card backs</span></label>
-      <label><input type="color" data-color="backB"><span>Back pattern</span></label>
+      <legend data-i18n="p2p.ownColors">Your own colors</legend>
+      <label><input type="color" data-color="felt"><span data-i18n="colors.table">Table</span></label>
+      <label><input type="color" data-color="rail"><span data-i18n="colors.edge">Table edge</span></label>
+      <label><input type="color" data-color="backA"><span data-i18n="colors.backs">Card backs</span></label>
+      <label><input type="color" data-color="backB"><span data-i18n="colors.pattern">Back pattern</span></label>
     </fieldset>
 
-    <label class="switch"><input type="checkbox" id="four-color" checked><span>Four-color suits <small>(♠ ♥ ♣ ♦ each their own color)</small></span></label>
-    <label class="switch"><input type="checkbox" id="confirm-play"><span>Tap twice to play a card <small>(guards against slips on small screens)</small></span></label>
-    <p class="help">Settings are saved in this browser. Everyone at the table picks their own.</p>
+    <label class="switch"><input type="checkbox" id="four-color" checked><span data-i18n-html="fourColor">Four-color suits <small>(♠ ♥ ♣ ♦ each their own color)</small></span></label>
+    <label class="switch"><input type="checkbox" id="confirm-play"><span data-i18n-html="confirm">Tap twice to play a card <small>(guards against slips on small screens)</small></span></label>
+    <p data-i18n="settings.note" class="help">Settings are saved in this browser. Everyone at the table picks their own.</p>
 
     <div class="sheet-actions">
-      <button class="btn primary" type="button" data-close autofocus>Done</button>
+      <button data-i18n="done" class="btn primary" type="button" data-close autofocus>Done</button>
     </div>
   </dialog>
 
   <!-- ───────────── Info ───────────── -->
   <dialog id="info" class="sheet wide" aria-labelledby="info-title" closedby="any">
-    <h2 id="info-title">About Bridge</h2>
-    <p>Bridge is contract bridge for four, wherever you are. There are no accounts, no ads and no saved games: just a deck of cards, your friends, and the computer for any seat you can’t fill.</p>
+    <h2 data-i18n="about.open" id="info-title">About Bridge</h2>
+    <p data-i18n="help.intro">Bridge is contract bridge for four, wherever you are. There are no accounts, no ads and no saved games: just a deck of cards, your friends, and the computer for any seat you can’t fill.</p>
 
-    <h3>Starting</h3>
+    <h3 data-i18n="help.start">Starting</h3>
     <ul>
-      <li><strong>Play with the computer</strong>: you sit South and the computer plays your partner and both opponents.</li>
-      <li><strong>Start a table</strong>: send the code (or the link) to up to three friends. Anyone can tap an empty seat to move. When you deal, the computer takes every empty seat. If someone drops out mid-game, the computer plays their seat until they rejoin with the same code.</li>
-      <li><strong>Video and voice</strong>: once the cards are dealt at a table with friends, anyone can turn on their <strong>Camera</strong> or <strong>Mic</strong> beside the chat. Each person decides separately what to share, and you see a tile for everyone sharing with you.</li>
+      <li data-i18n-html="help.solo"><strong>Play with the computer</strong>: you sit South and the computer plays your partner and both opponents.</li>
+      <li data-i18n-html="help.table"><strong>Start a table</strong>: send the code (or the link) to up to three friends. Anyone can tap an empty seat to move. When you deal, the computer takes every empty seat. If someone drops out mid-game, the computer plays their seat until they rejoin with the same code.</li>
+      <li data-i18n-html="help.video"><strong>Video and voice</strong>: once the cards are dealt at a table with friends, anyone can turn on their <strong>Camera</strong> or <strong>Mic</strong> beside the chat. Each person decides separately what to share, and you see a tile for everyone sharing with you.</li>
     </ul>
 
-    <h3>Playing</h3>
+    <h3 data-i18n="help.playing">Playing</h3>
     <ul>
-      <li>You always sit at the bottom, with your partner opposite. The dealer is marked with a D, and a red name means that side is vulnerable.</li>
-      <li>To bid, choose a level and then a suit, or Pass, Dbl or Rdbl. The auction shows in the middle of the table, and later beside it.</li>
-      <li>After the opening lead the dummy goes face up. If you’re the declarer, play the dummy’s cards as well as your own.</li>
-      <li><strong>Chicago</strong> scoring comes in rounds of four deals: nobody is vulnerable on the first, the dealer’s side on the second and third, and everybody on the fourth. Each deal is scored on its own, as in duplicate bridge. <strong>Rubber</strong> scoring is the classic game: the first side to win two games wins the rubber, with part-scores, honours and all.</li>
+      <li data-i18n="help.seats">You always sit at the bottom, with your partner opposite. The dealer is marked with a D, and a red name means that side is vulnerable.</li>
+      <li data-i18n="help.bidding">To bid, choose a level and then a suit, or Pass, Dbl or Rdbl. The auction shows in the middle of the table, and later beside it.</li>
+      <li data-i18n="help.dummy">After the opening lead the dummy goes face up. If you’re the declarer, play the dummy’s cards as well as your own.</li>
+      <li data-i18n-html="help.scoring"><strong>Chicago</strong> scoring comes in rounds of four deals: nobody is vulnerable on the first, the dealer’s side on the second and third, and everybody on the fourth. Each deal is scored on its own, as in duplicate bridge. <strong>Rubber</strong> scoring is the classic game: the first side to win two games wins the rubber, with part-scores, honours and all.</li>
     </ul>
 
-    <h3>Learning mode</h3>
-    <p>Turn it on before you start and a coach watches your seat. After each of your bids it tells you what the computer’s system would bid and why. Tap any bid in the auction to see what it shows. In the play, it compares your card with the best one, found by solving many possible layouts of the cards you can’t see. <strong>Hint</strong> asks for advice before you act, <strong>Take back</strong> undoes your last bid or card (other people at the table are asked first if it undoes theirs too), and <strong>Replay this deal</strong> plays the same cards again.</p>
+    <h3 data-i18n="help.learn">Learning mode</h3>
+    <p data-i18n-html="help.learnText">Turn it on before you start and a coach watches your seat. After each of your bids it tells you what the computer’s system would bid and why. Tap any bid in the auction to see what it shows. In the play, it compares your card with the best one, found by solving many possible layouts of the cards you can’t see. <strong>Hint</strong> asks for advice before you act, <strong>Take back</strong> undoes your last bid or card (other people at the table are asked first if it undoes theirs too), and <strong>Replay this deal</strong> plays the same cards again.</p>
 
-    <h3>The computer’s bidding</h3>
-    <p>The computer bids a simplified Standard American: five-card majors, a 15–17 1NT with Stayman and Jacoby transfers, a strong 2♣, weak twos, Jacoby 2NT, limit raises, takeout and negative doubles, and Blackwood. When there’s no rule for a situation, it adds up the partnership’s points and fits and bids accordingly.</p>
+    <h3 data-i18n="help.bids">The computer’s bidding</h3>
+    <p data-i18n="help.bidsText">The computer bids a simplified Standard American: five-card majors, a 15–17 1NT with Stayman and Jacoby transfers, a strong 2♣, weak twos, Jacoby 2NT, limit raises, takeout and negative doubles, and Blackwood. When there’s no rule for a situation, it adds up the partnership’s points and fits and bids accordingly.</p>
 
-    <h3>The computer’s play</h3>
-    <p>It leads by the textbook. After that it deals out the cards it can’t see many times, in ways that fit the bidding and play so far, and works out each layout with <a href="https://github.com/dds-bridge/dds" target="_blank" rel="noopener">DDS</a>, Bo Haglund and Soren Hein’s double-dummy solver, playing whichever card does best on average. It never peeks at hidden hands.</p>
+    <h3 data-i18n="help.play">The computer’s play</h3>
+    <p data-i18n-html="help.playText">It leads by the textbook. After that it deals out the cards it can’t see many times, in ways that fit the bidding and play so far, and works out each layout with <a href="https://github.com/dds-bridge/dds" target="_blank" rel="noopener">DDS</a>, Bo Haglund and Soren Hein’s double-dummy solver, playing whichever card does best on average. It never peeks at hidden hands.</p>
 
-    <h3>Privacy</h3>
-    <p>Bridge is a static page. A public <a href="https://peerjs.com/" target="_blank" rel="noopener">PeerJS</a> server introduces the browsers using the table code; after that, cards and chat travel directly between each player and the host over WebRTC, and anyone’s camera and microphone go directly to each of the other players, only while they have them turned on. When no direct route can be found, an encrypted relay passes the traffic along without being able to read it. The host’s browser shuffles, runs the computer players and sends each person only the cards their seat may see. Games, chats and calls aren’t recorded, and only your settings and name are saved, in this browser. Like all of mco.dev, this page counts visits, without cookies. See the <a href="https://mco.dev/privacy/#bridge" target="_blank" rel="noopener">privacy page</a>.</p>
+    <h3 data-i18n="nav.privacy">Privacy</h3>
+    <p data-i18n-html="help.privacy">Bridge is a static page. A public <a href="https://peerjs.com/" target="_blank" rel="noopener">PeerJS</a> server introduces the browsers using the table code; after that, cards and chat travel directly between each player and the host over WebRTC, and anyone’s camera and microphone go directly to each of the other players, only while they have them turned on. When no direct route can be found, an encrypted relay passes the traffic along without being able to read it. The host’s browser shuffles, runs the computer players and sends each person only the cards their seat may see. Games, chats and calls aren’t recorded, and only your settings and name are saved, in this browser. Like all of mco.dev, this page counts visits, without cookies. See the <a href="https://mco.dev/privacy/#bridge" target="_blank" rel="noopener">privacy page</a>.</p>
 
     <div class="sheet-actions">
-      <button class="btn primary" type="button" data-close autofocus>Got it</button>
+      <button data-i18n="gotIt" class="btn primary" type="button" data-close autofocus>Got it</button>
     </div>
   </dialog>
 
   <!-- ───────────── Leave ───────────── -->
   <dialog id="leave" class="sheet" aria-labelledby="leave-title">
-    <h2 id="leave-title">Leave the table?</h2>
-    <p id="leave-text">The computer will take your seat.</p>
+    <h2 data-i18n="leaveTable.title" id="leave-title">Leave the table?</h2>
+    <p data-i18n="leaveTable.guest" id="leave-text">The computer will take your seat.</p>
     <div class="sheet-actions">
-      <button class="btn ghost" type="button" data-close autofocus>Keep playing</button>
-      <button class="btn danger" type="button" id="leave-yes">Leave</button>
+      <button data-i18n="leave.stay" class="btn ghost" type="button" data-close autofocus>Keep playing</button>
+      <button data-i18n="leave.yes" class="btn danger" type="button" id="leave-yes">Leave</button>
     </div>
   </dialog>
 
   <!-- ───────────── Connection lost ───────────── -->
   <dialog id="lost" class="sheet" aria-labelledby="lost-title" closedby="none">
-    <h2 id="lost-title">Connection lost</h2>
-    <p id="lost-text">The link to the table dropped.</p>
+    <h2 data-i18n="lost.title" id="lost-title">Connection lost</h2>
+    <p data-i18n="lostTable.text" id="lost-text">The link to the table dropped.</p>
     <div class="sheet-actions">
-      <button class="btn ghost" type="button" id="lost-quit">Back to start</button>
-      <button class="btn primary" type="button" id="lost-rejoin" autofocus>Rejoin</button>
+      <button data-i18n="lost.quit" class="btn ghost" type="button" id="lost-quit">Back to start</button>
+      <button data-i18n="lost.rejoin" class="btn primary" type="button" id="lost-rejoin" autofocus>Rejoin</button>
     </div>
   </dialog>
 
