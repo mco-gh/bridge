@@ -96,6 +96,8 @@ a { color: var(--violet); }
 }
 .icon-btn:hover { border-color: var(--violet); }
 .icon-btn svg { inline-size: 1.3rem; block-size: 1.3rem; }
+a.icon-btn { color: inherit; }
+.icon-btn .gh { fill: currentColor; stroke: none; }
 
 /* ── Buttons ── */
 .btn {
