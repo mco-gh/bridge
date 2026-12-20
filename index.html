@@ -33,7 +33,7 @@
         </svg>
         <span>Bridge</span>
       </a>
-      <p class="credit">Made with ❤️ by <a href="https://mco.dev/">Marc</a><a class="apps-link" href="https://mco.dev/apps/"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>All apps</a></p>
+      <p class="credit">Made with ❤️ by <a href="https://mco.dev/">Marc</a><span class="credit-links"><a class="apps-link" href="https://mco.dev/apps/"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>All apps</a><a class="apps-link" href="https://mco.dev/privacy/#bridge" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l7 2.6v5.4c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6.1z"/></svg>Privacy</a></span></p>
     </div>
     <div class="top-actions">
       <button class="icon-btn" type="button" command="show-modal" commandfor="info" aria-label="About Bridge">
@@ -288,7 +288,7 @@
     <p>It leads by the textbook. After that it deals out the cards it can’t see many times, in ways that fit the bidding and play so far, and works out each layout with <a href="https://github.com/dds-bridge/dds" target="_blank" rel="noopener">DDS</a>, Bo Haglund and Soren Hein’s double-dummy solver, playing whichever card does best on average. It never peeks at hidden hands.</p>
 
     <h3>Privacy</h3>
-    <p>Bridge is a static page. A public <a href="https://peerjs.com/" target="_blank" rel="noopener">PeerJS</a> server introduces the browsers using the table code; after that, cards and chat travel directly between each player and the host over WebRTC, and anyone’s camera and microphone go directly to each of the other players, only while they have them turned on. When no direct route can be found, an encrypted relay passes the traffic along without being able to read it. The host’s browser shuffles, runs the computer players and sends each person only the cards their seat may see. Nothing is recorded, and only your settings and name are saved, in this browser.</p>
+    <p>Bridge is a static page. A public <a href="https://peerjs.com/" target="_blank" rel="noopener">PeerJS</a> server introduces the browsers using the table code; after that, cards and chat travel directly between each player and the host over WebRTC, and anyone’s camera and microphone go directly to each of the other players, only while they have them turned on. When no direct route can be found, an encrypted relay passes the traffic along without being able to read it. The host’s browser shuffles, runs the computer players and sends each person only the cards their seat may see. Games, chats and calls aren’t recorded, and only your settings and name are saved, in this browser. Like all of mco.dev, this page counts visits, without cookies. See the <a href="https://mco.dev/privacy/#bridge" target="_blank" rel="noopener">privacy page</a>.</p>
 
     <div class="sheet-actions">
       <button class="btn primary" type="button" data-close autofocus>Got it</button>
