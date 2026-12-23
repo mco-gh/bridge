@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- The link-preview image (og.png, 1200x630). Render with: bash build/og/render.sh -->
+<html lang="en">
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; }
+  body { width: 1200px; height: 630px; overflow: hidden; position: relative; font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; color: #24183f; background: #fff4e4; }
+  .blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: 0.6; width: 470px; height: 470px; }
+  .b1 { background: #ffcf5a; left: -170px; top: -230px; }
+  .b2 { background: #f0526f; right: -150px; top: -210px; }
+  .b3 { background: #5bb8ff; left: -170px; bottom: -290px; }
+  .b4 { background: #3ecf9a; right: -180px; bottom: -240px; }
+  .wrap { position: absolute; inset: 0; display: flex; align-items: center; gap: 48px; padding: 0 60px 0 68px; }
+  .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 26px; }
+  .brand { display: flex; align-items: center; gap: 22px; }
+  .icon { width: 104px; height: 104px; }
+  h1 { margin: 0; font-size: 100px; font-weight: 800; letter-spacing: -0.035em; line-height: 1; }
+  .tag { margin: 0; font-size: 42px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.15; text-wrap: balance; }
+  .url { font-size: 28px; font-weight: 800; color: #7a3fe0; }
+  .shot { flex: none; display: block; border-radius: 26px; rotate: 1.5deg; box-shadow: 0 0 0 6px #fff, 0 26px 60px -16px rgb(40 25 70 / 0.5); }
+</style>
+<body>
+  <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><span class="blob b4"></span>
+  <div class="wrap">
+    <div class="text">
+      <div class="brand"><img class="icon" src="../../icon.svg"><h1>Bridge</h1></div>
+      <p class="tag">Contract bridge with friends, anywhere.</p>
+      <div class="url">mco.dev/bridge</div>
+    </div>
+    <img class="shot" src="shot.jpg" width="570" height="239">
+  </div>
+</body>
+</html>
