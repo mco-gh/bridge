@@ -22,11 +22,11 @@ The host's browser is the only one that knows every card, so other players can't
 
 ## Publishing
 
-This repo is mounted in [mco-gh/mco.dev](https://github.com/mco-gh/mco.dev) as a git submodule at `static/bridge`. After pushing a change here, update the submodule pointer there to publish it:
+This repo is mounted in [mco-gh/mco.dev](https://github.com/mco-gh/mco.dev) as a git submodule at `apps/bridge`. After pushing a change here, update the submodule pointer there to publish it:
 
 ```bash
 cd mco.dev
-git submodule update --remote static/bridge
+git submodule update --remote apps/bridge
 git commit -am "Update bridge"
 git push
 ```
