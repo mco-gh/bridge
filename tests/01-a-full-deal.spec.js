@@ -27,7 +27,9 @@ test('only cards that follow suit can be played, and hidden hands stay hidden', 
   await status(page, 'Your turn from the dummy.');
   const led = await page.getByLabel(/^West played the /).getAttribute('aria-label');
   const suit = led.split(' ').at(-1);
-  for (const card of await page.getByRole('button', { name: /\. Play it\.$/ }).all()) {
+  const playable = page.getByRole('button', { name: /\. Play it\.$/ });
+  await expect(playable.first()).toBeVisible();
+  for (const card of await playable.all()) {
     await expect(card).toHaveAccessibleName(new RegExp(`of ${suit}\\. Play it`));
   }
 });
