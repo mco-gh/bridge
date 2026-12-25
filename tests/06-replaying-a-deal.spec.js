@@ -3,6 +3,7 @@ const { button } = require('./players');
 const { stack, status, bid, playOut } = require('./helpers');
 
 test('in learning mode the same cards can be played again, and the old score goes', async ({ page }) => {
+  test.setTimeout(90_000); // two full deals
   await stack(page);
   await page.goto('/');
   await page.getByRole('switch', { name: 'Learning mode' }).check();
